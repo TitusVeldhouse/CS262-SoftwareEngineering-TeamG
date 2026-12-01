@@ -4,18 +4,16 @@
  * Every request to the Express server builds its URL from API_BASE_URL in this
  * file, so this is the one place that decides where "the server" is.
  *
- * Why this is needed: "localhost" always means "this device". In a web browser
- * on your laptop, localhost is your laptop, so http://localhost:3000 reaches
- * the server. On a phone or emulator, localhost is the phone itself, where no
- * server is running, so the app has to use your laptop's network address.
+ * Native Expo Go requests use the Metro host and port, where metro.config.js
+ * forwards /api/v1 requests to the Express server on this computer. This lets
+ * the phone use the same connection it already needs to load the app.
  *
  * The URL is chosen in this order (the first rule that applies wins):
  *   1. EXPO_PUBLIC_API_URL, if it is set (in client/.env). Use this for a
  *      phone hotspot, a tunnel such as ngrok, or a deployed server.
  *   2. Web: the host the page was loaded from (normally localhost), port 3000.
- *   3. Phone / emulator: the laptop address that Expo Go already used to
- *      download the app (Constants.expoConfig.hostUri, e.g. 192.168.1.20:8081),
- *      with the port swapped for the API port.
+ *   3. Phone / emulator: the Metro host and port Expo Go already uses
+ *      (Constants.expoConfig.hostUri, e.g. 192.168.1.20:8081).
  *   4. Fallback: 10.0.2.2 on Android (the emulator's name for your laptop) or
  *      localhost on iOS (the iOS simulator shares your laptop's network).
  */
@@ -35,18 +33,21 @@ declare const process: {
 /** Port the Express server listens on (see server/index.js). */
 export const API_PORT = 3000;
 
+/** Expo's default Metro port; API calls are proxied through this listener in development. */
+export const METRO_PORT = 8081;
+
 /** The Android emulator's built-in address for the computer running it. */
 const ANDROID_EMULATOR_HOST = "10.0.2.2";
 
 export type ApiUrlSource =
   | "env"
   | "web"
-  | "expo-host"
+  | "metro-proxy"
   | "android-emulator-fallback"
   | "localhost-fallback";
 
 export type ResolvedApiUrl = {
-  /** Base URL without a trailing slash and without /api/v1, e.g. http://192.168.1.20:3000 */
+  /** Base URL without a trailing slash and without /api/v1. */
   url: string;
   /** Which rule above produced the URL (shown in the dev log to help debugging). */
   source: ApiUrlSource;
@@ -79,6 +80,14 @@ export function hostFromHostUri(hostUri: string | null | undefined): string | nu
   return host.length > 0 ? host : null;
 }
 
+/** Reads the actual Metro port from Expo's host URI, with the default as fallback. */
+export function portFromHostUri(hostUri: string | null | undefined): number {
+  if (!hostUri) return METRO_PORT;
+  const authority = hostUri.replace(/^[a-z]+:\/\//i, "").split("/")[0];
+  const match = authority.match(/:(\d+)$/);
+  return match ? Number(match[1]) : METRO_PORT;
+}
+
 /** True for addresses on your own network: 192.168.x.x, 10.x.x.x, laptop.local, and so on. */
 function isLanHost(host: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.endsWith(".local");
@@ -108,10 +117,11 @@ export function resolveApiBaseUrl({
     return { url: `http://${webHostname || "localhost"}:${API_PORT}`, source: "web" };
   }
 
+  const metroPort = portFromHostUri(hostUri);
   const fallback: ResolvedApiUrl =
     platformOs === "android"
-      ? { url: `http://${ANDROID_EMULATOR_HOST}:${API_PORT}`, source: "android-emulator-fallback" }
-      : { url: `http://localhost:${API_PORT}`, source: "localhost-fallback" };
+      ? { url: `http://${ANDROID_EMULATOR_HOST}:${metroPort}`, source: "android-emulator-fallback" }
+      : { url: `http://localhost:${metroPort}`, source: "localhost-fallback" };
 
   const host = hostFromHostUri(hostUri);
 
@@ -122,13 +132,12 @@ export function resolveApiBaseUrl({
     return fallback;
   }
 
-  // 3. Phone or emulator: reuse the laptop address Expo Go is already talking to.
+  // 3. Reuse Expo Go's Metro endpoint; Metro forwards API requests to port 3000.
   if (host && isLanHost(host)) {
-    return { url: `http://${host}:${API_PORT}`, source: "expo-host" };
+    return { url: `http://${host}:${metroPort}`, source: "metro-proxy" };
   }
 
-  // Any other host means a tunnel (expo start --tunnel gives *.exp.direct),
-  // which carries the app bundle but not our API, so the laptop address is unknown.
+  // A non-LAN host is usually an Expo tunnel. Use the override for a hosted API.
   if (host) {
     return {
       ...fallback,
@@ -157,23 +166,22 @@ const resolved = resolveApiBaseUrl({
   webHostname: Platform.OS === "web" ? readWebHostname() : null,
 });
 
-/** Base URL of the Express server, e.g. http://192.168.1.20:3000 (no /api/v1). */
+/** API origin: Metro's proxy in Expo Go, or the Express server for web/overrides. */
 export const API_BASE_URL = resolved.url;
 
-/** Base URL including the version prefix, e.g. http://192.168.1.20:3000/api/v1 */
+/** Base URL including the version prefix, e.g. http://192.168.1.20:8081/api/v1 */
 export const API_V1_URL = `${API_BASE_URL}/api/v1`;
 
 let hasLoggedApiUrl = false;
 
 /**
- * In development, prints which server address the app will use, once per app
- * start. If the phone shows "Can't reach server", compare this with the
- * address printed by the server.
+ * In development, prints the API origin once per app start. Native requests
+ * use Metro's origin; the Express server remains local to the development PC.
  */
 export function logApiBaseUrlOnce(): void {
   if (!__DEV__ || hasLoggedApiUrl) return;
   hasLoggedApiUrl = true;
-  console.log(`[api] Using server at ${API_BASE_URL} (${resolved.source})`);
+  console.log(`[api] Using API origin ${API_BASE_URL} (${resolved.source})`);
   if (resolved.warning) {
     console.warn(`[api] ${resolved.warning}`);
   }

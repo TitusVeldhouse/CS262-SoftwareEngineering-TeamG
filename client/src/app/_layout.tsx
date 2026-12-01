@@ -9,7 +9,7 @@ import { logApiBaseUrlOnce } from "../config/api";
 
 // GestureHandlerRootView wraps the navigator so native gestures work on all routes.
 export default function RootLayout() {
-  // Development only: print which server address the app will call.
+  // Development only: print the API origin the app will call.
   useEffect(() => {
     logApiBaseUrlOnce();
   }, []);
