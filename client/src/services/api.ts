@@ -12,7 +12,7 @@ import { API_BASE_URL, API_V1_URL } from "../config/api";
 // The server address is decided in one place: src/config/api.ts.
 export { API_BASE_URL };
 
-/** Base URL including /api/v1, e.g. http://192.168.1.20:3000/api/v1 */
+/** Base URL including /api/v1, e.g. http://192.168.1.20:8081/api/v1 in Expo Go */
 export function getApiBaseUrl(): string {
   return API_V1_URL;
 }
@@ -135,8 +135,8 @@ export class ApiError extends Error {
 }
 
 /**
- * Thrown when the server could not be reached at all (wrong address, server
- * not running, phone on a different network, or no answer before the timeout).
+ * Thrown when the API origin could not be reached (wrong address, Metro
+ * unreachable, or no answer before the timeout).
  * This is different from ApiError, which means the server answered with an error.
  */
 export class ApiConnectionError extends Error {

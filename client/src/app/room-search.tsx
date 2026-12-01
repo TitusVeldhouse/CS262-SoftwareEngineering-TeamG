@@ -8,13 +8,11 @@ import {
   View,
 } from "react-native";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
-import {
-  useFonts,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
+import { useFonts } from "expo-font";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import FloorMapViewer, {
   type RoomHighlight,
 } from "../components/FloorMapViewer";
@@ -321,6 +319,10 @@ export default function RoomSearch() {
     ? getAllRooms()
         .filter((room) => {
           if (!availableBuildings.has(room.building)) return false;
+          if (!fontsLoaded) {
+            return <View style={styles.container} testID="room-search-loading" />;
+          }
+
           return (
             room.id.toLowerCase().includes(normalizedQuery) ||
             room.roomNumber.toLowerCase().includes(normalizedQuery) ||
@@ -425,9 +427,7 @@ export default function RoomSearch() {
     ];
   }, [selectedRoom, selectedFloor]);
 
-  if (!fontsLoaded) {
-    return <View style={styles.container} testID="room-search-loading" />;
-  }
+
 
   const floorFavorite =
     selectedBuilding && selectedFloor
