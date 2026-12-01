@@ -44,6 +44,13 @@ npx expo start
 
 ## Running on a phone
 
+Before starting the API for the first time (or after a clean checkout), install
+its dependencies from the lockfile (or just do it in the server directory):
+
+```bash
+npm ci --prefix server
+```
+
 Start the Express API and Expo as usual:
 
 1. Run `npm start --prefix server` from the repository root.
