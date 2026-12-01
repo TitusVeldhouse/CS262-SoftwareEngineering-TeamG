@@ -11,13 +11,11 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
-import {
-  useFonts,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
+import { useFonts } from "expo-font";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import {
   LOCATIONS,
   CAMPUS_TO_MANIFEST_BUILDINGS,
@@ -286,7 +284,7 @@ export default function Finder() {
   const apiStatusText = apiLoading
     ? "Loading campus data from server..."
     : apiError
-      ? // apiError names the server address, e.g. "Can't reach server at http://192.168.1.20:3000."
+      ? // apiError names the API origin, e.g. "Can't reach server at http://192.168.1.20:8081."
         `${apiError} Showing the campus map from local data.`
       : selectedApiBuilding
         ? `${selectedApiBuilding.name} loaded from server · ${selectedBuildingPoiCount} matching points of interest`
