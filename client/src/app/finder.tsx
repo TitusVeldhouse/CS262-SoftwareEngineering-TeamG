@@ -28,6 +28,7 @@ import {
   buildBuildingFavorite,
   buildPoiFilterFavorite,
 } from "../data/favorites";
+import { getPoisInBuilding, POI_FILTER_TYPES } from "../data/points-of-interest";
 import { FavoritesToggleButton } from "../components/FavoritesDrawer";
 import { UserAvatarButton } from "../components/UserAvatarButton";
 import {
@@ -281,6 +282,35 @@ export default function Finder() {
           ),
         ).length;
 
+  // The first checked filter that has floor-plan data is passed to the floor
+  // plan so it can highlight those spots (e.g. restrooms).
+  const floorPlanParams = (locationName: string) => {
+    const building = CAMPUS_TO_MANIFEST_BUILDINGS[locationName];
+    const poi = POINTS_OF_INTEREST.find((p) => activePois.has(p));
+    return poi
+      ? { building, poi: POI_FILTER_TYPES[poi] }
+      : { building };
+  };
+
+  // Summary of checked filters found on this building's floor plans,
+  // e.g. "Restrooms on floor plans: Level 1 (2)".
+  const floorPlanPoiText = (() => {
+    const building = CAMPUS_TO_MANIFEST_BUILDINGS[selected];
+    if (!building || activePois.size === 0) return null;
+    return POINTS_OF_INTEREST.filter((p) => activePois.has(p))
+      .map((poi) => {
+        const found = getPoisInBuilding(building, POI_FILTER_TYPES[poi]);
+        if (found.length === 0) return `${poi}: none mapped yet`;
+        const perFloor = new Map<string, number>();
+        for (const item of found) {
+          perFloor.set(item.floor, (perFloor.get(item.floor) ?? 0) + 1);
+        }
+        const floors = Array.from(perFloor, ([floor, n]) => `${floor} (${n})`);
+        return `${poi} on floor plans: ${floors.join(", ")}`;
+      })
+      .join(" · ");
+  })();
+
   const apiStatusText = apiLoading
     ? "Loading campus data from server..."
     : apiError
@@ -417,9 +447,7 @@ export default function Finder() {
                       if (isSelected && CAMPUS_TO_MANIFEST_BUILDINGS[loc.name]) {
                         router.push({
                           pathname: "/room-search",
-                          params: {
-                            building: CAMPUS_TO_MANIFEST_BUILDINGS[loc.name],
-                          },
+                          params: floorPlanParams(loc.name),
                         });
                       } else {
                         setSelected(loc.name);
@@ -557,6 +585,11 @@ export default function Finder() {
             <View style={styles.resultCardTextWrap}>
               <Text style={styles.resultTitle}>{activeLocation.name}</Text>
               <Text style={styles.resultSubtitle}>{apiStatusText}</Text>
+              {floorPlanPoiText && (
+                <Text style={styles.resultSubtitle} testID="floor-plan-poi-summary">
+                  {floorPlanPoiText}
+                </Text>
+              )}
             </View>
             <View style={styles.resultCardActions}>
               {(() => {
@@ -605,9 +638,7 @@ export default function Finder() {
                   onPress={() =>
                     router.push({
                       pathname: "/room-search",
-                      params: {
-                        building: CAMPUS_TO_MANIFEST_BUILDINGS[activeLocation.name],
-                      },
+                      params: floorPlanParams(activeLocation.name),
                     })
                   }
                 >
