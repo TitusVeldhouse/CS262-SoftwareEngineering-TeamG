@@ -19,7 +19,15 @@ export default function RootLayout() {
       <FavoritesProvider>
         <AuthProvider>
           <View style={{ flex: 1 }}>
-            <Stack />
+            <Stack
+            screenOptions={{
+              // Consistent slide between screens on iOS and Android, with a
+              // white background so nothing flashes behind them.
+              animation: "slide_from_right",
+              animationDuration: 250,
+              contentStyle: { backgroundColor: "#FFFFFF" },
+            }}
+          />
             <FavoritesDrawer />
           </View>
         </AuthProvider>

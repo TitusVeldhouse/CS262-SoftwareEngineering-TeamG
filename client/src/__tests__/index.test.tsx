@@ -15,7 +15,7 @@ describe("Campus map home route", () => {
     await renderRouter("src/app", { initialUrl: "/" });
 
     expect(screen.getByTestId("finder-screen")).toBeTruthy();
-    expect(screen.getByTestId("campus-map-scroll-vertical")).toBeTruthy();
+    expect(screen.getByTestId("campus-map")).toBeTruthy();
     expect(screen.queryByTestId("landing-screen")).toBeNull();
     expect(screen.queryByTestId("back-button")).toBeNull();
   });
@@ -24,7 +24,7 @@ describe("Campus map home route", () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
 
     expect(screen.getByTestId("finder-screen")).toBeTruthy();
-    expect(screen.getByTestId("campus-map-scroll-vertical")).toBeTruthy();
+    expect(screen.getByTestId("campus-map")).toBeTruthy();
   });
 
   it("returns directly to the map from Room Search and preserves the building", async () => {

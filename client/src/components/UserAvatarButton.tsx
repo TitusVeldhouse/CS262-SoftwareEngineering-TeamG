@@ -19,12 +19,15 @@ function getInitials(name?: string, email?: string): string {
 export function UserAvatarButton({
   testID = "user-avatar-button",
   onPressOverride,
+  compact = false,
 }: {
   testID?: string;
   onPressOverride?: () => void;
+  /** First name only when signed in, for narrow phone headers. */
+  compact?: boolean;
 }) {
   const router = useRouter();
-  const { user, profile, isAuthenticated } = useAuth();
+  const { user, profile, isAuthenticated, isGuest } = useAuth();
 
   const handlePress = () => {
     if (onPressOverride) {
@@ -43,7 +46,9 @@ export function UserAvatarButton({
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityLabel="Log in to your account"
+        accessibilityLabel={
+          isGuest ? "Browsing as a guest. Log in to your account" : "Log in to your account"
+        }
         style={({ pressed }) => [
           styles.guestButton,
           pressed && styles.buttonPressed,
@@ -53,13 +58,16 @@ export function UserAvatarButton({
         <View style={styles.guestIconCircle}>
           <Text style={styles.guestIcon}>👤</Text>
         </View>
-        <Text style={styles.guestLabel}>Log In</Text>
+        <Text style={styles.guestLabel} testID="user-avatar-guest-label">
+          {isGuest ? "Guest" : "Log In"}
+        </Text>
       </Pressable>
     );
   }
 
   const displayName = profile?.display_name || user?.email?.split("@")[0] || "User";
   const initials = getInitials(profile?.display_name, user?.email);
+  const shownName = compact ? displayName.split(/s+/)[0] : displayName;
 
   return (
     <Pressable
@@ -68,6 +76,7 @@ export function UserAvatarButton({
       accessibilityLabel={`Account profile for ${displayName}`}
       style={({ pressed }) => [
         styles.userButton,
+        compact && styles.userButtonCompact,
         pressed && styles.buttonPressed,
       ]}
       onPress={handlePress}
@@ -75,8 +84,12 @@ export function UserAvatarButton({
       <View style={styles.avatarCircle} testID="user-avatar-circle">
         <Text style={styles.avatarInitials}>{initials}</Text>
       </View>
-      <Text style={styles.userLabel} numberOfLines={1}>
-        {displayName}
+      <Text
+        style={[styles.userLabel, compact && styles.userLabelCompact]}
+        numberOfLines={1}
+        testID="user-avatar-name"
+      >
+        {shownName}
       </Text>
     </Pressable>
   );
@@ -117,6 +130,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
+  userButtonCompact: {
+    paddingRight: 8,
+    gap: 5,
+    maxWidth: 110,
+  },
   buttonPressed: {
     opacity: 0.85,
     backgroundColor: "#F8FAFC",
@@ -154,5 +172,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 12.5,
     color: INK,
+    flexShrink: 1,
+  },
+  userLabelCompact: {
+    fontSize: 12,
   },
 });

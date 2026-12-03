@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ApiConnectionError,
   ApiError,
   clearAccountFavorites,
   fetchAccountFavorites,
@@ -30,22 +31,23 @@ import {
 import { useFavorites } from "./favorites-context";
 
 const SESSION_STORAGE_KEY = "calvinfinder.auth.session.v1";
-const LOCAL_VAULT_STORAGE_KEY = "calvinfinder.local.accountVault.v1";
+// Set when someone picks "Continue as Guest", so the header can say so.
+const GUEST_MODE_STORAGE_KEY = "calvinfinder.guestMode.v1";
+// Older builds kept an offline "account vault" here, with passwords in plain
+// text. It is no longer written; any copy left on a device is deleted on load.
+const LEGACY_LOCAL_VAULT_STORAGE_KEY = "calvinfinder.local.accountVault.v1";
 
-type AuthSource = "server" | "local-fallback";
+export const SERVER_UNREACHABLE_MESSAGE =
+  "Can't reach the CalvinFinder server. Check your connection and try again.";
+
+// Accounts only exist on the server; there is no offline sign-in.
+type AuthSource = "server";
 
 type StoredSession = {
   user: AuthUser;
   profile: UserProfile;
   token: string;
   source: AuthSource;
-};
-
-type LocalAccountRecord = {
-  user: AuthUser;
-  profile: UserProfile;
-  password: string;
-  favorites: FavoritePlace[];
 };
 
 export type AuthContextValue = {
@@ -56,6 +58,9 @@ export type AuthContextValue = {
   isLoading: boolean;
   error: string | null;
   authSource: AuthSource | null;
+  /** True after "Continue as Guest", until the person signs in. */
+  isGuest: boolean;
+  continueAsGuest: () => void;
   clearError: () => void;
   login: (email: string, password: string) => Promise<boolean>;
   register: (
@@ -75,6 +80,8 @@ const NOOP_AUTH: AuthContextValue = {
   isLoading: false,
   error: null,
   authSource: null,
+  isGuest: false,
+  continueAsGuest: () => {},
   clearError: () => {},
   login: async () => false,
   register: async () => false,
@@ -83,8 +90,6 @@ const NOOP_AUTH: AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue>(NOOP_AUTH);
-
-let inMemoryLocalVault = new Map<string, LocalAccountRecord>();
 
 function getWebStorage(): Storage | null {
   try {
@@ -103,25 +108,53 @@ function getWebStorage(): Storage | null {
   return null;
 }
 
+function removeLegacyLocalVault(): void {
+  const storage = getWebStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(LEGACY_LOCAL_VAULT_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
 function readPersistedSession(): StoredSession | null {
+  removeLegacyLocalVault();
   const storage = getWebStorage();
   if (!storage) return null;
   try {
     const raw = storage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    const parsed = JSON.parse(raw) as Partial<Omit<StoredSession, "source">> & {
+      source?: string;
+    };
+    // Sessions from the removed offline mode were never known to the server.
+    if (parsed.source && parsed.source !== "server") {
+      storage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
     if (parsed.user?.id && parsed.profile?.id && parsed.token) {
       return {
         user: parsed.user,
         profile: parsed.profile,
         token: parsed.token,
-        source: parsed.source === "local-fallback" ? "local-fallback" : "server",
+        source: "server",
       };
     }
   } catch {
     // Ignore malformed persisted session.
   }
   return null;
+}
+
+// Errors the server sent back (wrong password, email taken, ...) and
+// connection errors (which name the server address) keep their own message;
+// anything else gets a plain "can't reach the server".
+function describeAuthError(err: unknown): string {
+  if (err instanceof ApiError || err instanceof ApiConnectionError) {
+    return err.message;
+  }
+  return SERVER_UNREACHABLE_MESSAGE;
 }
 
 function writePersistedSession(session: StoredSession | null): void {
@@ -138,128 +171,33 @@ function writePersistedSession(session: StoredSession | null): void {
   }
 }
 
-function loadLocalVault(): Map<string, LocalAccountRecord> {
+function readGuestMode(): boolean {
+  try {
+    return getWebStorage()?.getItem(GUEST_MODE_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeGuestMode(on: boolean): void {
   const storage = getWebStorage();
-  if (storage) {
-    try {
-      const raw = storage.getItem(LOCAL_VAULT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, LocalAccountRecord>;
-        if (parsed && typeof parsed === "object") {
-          inMemoryLocalVault = new Map(Object.entries(parsed));
-        }
-      }
-    } catch {
-      // Ignore malformed local vault data.
-    }
+  if (!storage) return;
+  try {
+    if (on) storage.setItem(GUEST_MODE_STORAGE_KEY, "1");
+    else storage.removeItem(GUEST_MODE_STORAGE_KEY);
+  } catch {
+    // Ignore storage write errors.
   }
-  return inMemoryLocalVault;
-}
-
-function saveLocalVault(vault: Map<string, LocalAccountRecord>): void {
-  inMemoryLocalVault = vault;
-  const storage = getWebStorage();
-  if (storage) {
-    try {
-      storage.setItem(
-        LOCAL_VAULT_STORAGE_KEY,
-        JSON.stringify(Object.fromEntries(vault.entries())),
-      );
-    } catch {
-      // Ignore storage write failures.
-    }
-  }
-}
-
-function mergeUniqueFavorites(
-  incoming: readonly FavoritePlace[],
-  existing: readonly FavoritePlace[],
-): FavoritePlace[] {
-  const seen = new Set<string>();
-  const combined: FavoritePlace[] = [];
-  for (const item of [...incoming, ...existing]) {
-    if (seen.has(item.id)) continue;
-    seen.add(item.id);
-    combined.push(item);
-  }
-  return combined;
-}
-
-function localRegister(
-  email: string,
-  password: string,
-  displayName?: string,
-  guestFavorites: readonly FavoritePlace[] = [],
-): AuthSessionResponse {
-  const normalized = email.trim().toLowerCase();
-  if (!normalized || !normalized.includes("@")) {
-    throw new ApiError(400, "A valid email address is required");
-  }
-  if (password.length < 6) {
-    throw new ApiError(400, "Password must be at least 6 characters");
-  }
-  const vault = loadLocalVault();
-  if (vault.has(normalized)) {
-    throw new ApiError(409, "An account with this email already exists");
-  }
-  const userId = `local-user-${normalized}`;
-  const now = new Date().toISOString();
-  const user: AuthUser = { id: userId, email: normalized, created_at: now };
-  const profile: UserProfile = {
-    id: userId,
-    display_name: displayName?.trim() || normalized.split("@")[0] || "User",
-    settings: {},
-    is_admin: false,
-  };
-  const favorites = [...guestFavorites];
-  vault.set(normalized, { user, profile, password, favorites });
-  saveLocalVault(vault);
-  return {
-    token: `local-token:${normalized}`,
-    user,
-    profile,
-    favorites,
-    rows: [],
-  };
-}
-
-function localLogin(
-  email: string,
-  password: string,
-  guestFavorites: readonly FavoritePlace[] = [],
-): AuthSessionResponse {
-  const normalized = email.trim().toLowerCase();
-  const vault = loadLocalVault();
-  const record = vault.get(normalized);
-  if (!record || record.password !== password) {
-    throw new ApiError(401, "Invalid email or password");
-  }
-  const merged = mergeUniqueFavorites(guestFavorites, record.favorites);
-  record.favorites = merged;
-  saveLocalVault(vault);
-  return {
-    token: `local-token:${normalized}`,
-    user: record.user,
-    profile: record.profile,
-    favorites: merged,
-    rows: [],
-  };
 }
 
 /**
- * Resets persisted and in-memory local auth state (intended for tests).
+ * Clears the saved session, guest mode and any legacy offline account data
+ * (intended for tests).
  */
 export function resetLocalAuthState(): void {
-  inMemoryLocalVault = new Map();
   writePersistedSession(null);
-  const storage = getWebStorage();
-  if (storage) {
-    try {
-      storage.removeItem(LOCAL_VAULT_STORAGE_KEY);
-    } catch {
-      // Ignore cleanup errors.
-    }
-  }
+  writeGuestMode(false);
+  removeLegacyLocalVault();
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -267,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(() =>
     readPersistedSession(),
   );
+  const [isGuest, setIsGuest] = useState(() => readGuestMode());
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hydratedRef = useRef(false);
@@ -276,33 +215,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       nextSession: StoredSession,
       accountFavorites?: readonly FavoritePlace[],
     ) => {
-      const { user, token, source } = nextSession;
+      const { user, token } = nextSession;
       const adapter = createAccountFavoritesStorage({
         defaultAccountId: user.id,
         initialFavorites: accountFavorites,
         onSave: (nextFavorites) => {
-          if (source === "server") {
-            void syncAccountFavorites(token, nextFavorites).catch(() => {});
-          } else {
-            const vault = loadLocalVault();
-            const record = vault.get(user.email);
-            if (record) {
-              record.favorites = [...nextFavorites];
-              saveLocalVault(vault);
-            }
-          }
+          void syncAccountFavorites(token, nextFavorites).catch(() => {});
         },
         onClear: () => {
-          if (source === "server") {
-            void clearAccountFavorites(token).catch(() => {});
-          } else {
-            const vault = loadLocalVault();
-            const record = vault.get(user.email);
-            if (record) {
-              record.favorites = [];
-              saveLocalVault(vault);
-            }
-          }
+          void clearAccountFavorites(token).catch(() => {});
         },
       });
 
@@ -319,15 +240,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     (async () => {
-      if (session.source === "local-fallback") {
-        const vault = loadLocalVault();
-        const record = vault.get(session.user.email);
-        if (!cancelled) {
-          activateAccountStorage(session, record?.favorites ?? []);
-        }
-        return;
-      }
-
       try {
         const [me, favResponse] = await Promise.all([
           fetchCurrentAccount(session.token),
@@ -363,7 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, activateAccountStorage, reloadFavorites]);
 
   const applyAuthenticatedSession = useCallback(
-    (response: AuthSessionResponse, source: AuthSource) => {
+    (response: AuthSessionResponse) => {
       // Clear guest temp storage before switching to account mode so temporary items
       // don't reappear unexpectedly after signing out later.
       const prevAdapter = getFavoritesStorageAdapter();
@@ -375,10 +287,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: response.user,
         profile: response.profile,
         token: response.token,
-        source,
+        source: "server",
       };
       setSession(nextSession);
       writePersistedSession(nextSession);
+      setIsGuest(false);
+      writeGuestMode(false);
       activateAccountStorage(nextSession, response.favorites);
     },
     [activateAccountStorage],
@@ -391,28 +305,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const guestFavorites =
         getFavoritesStorageAdapter().mode === "local-temp" ? [...favorites] : [];
       try {
-        let response: AuthSessionResponse;
-        let source: AuthSource = "server";
-        try {
-          response = await loginAccount({
-            email,
-            password,
-            guestFavorites,
-          });
-        } catch (err) {
-          if (err instanceof ApiError) {
-            throw err;
-          }
-          source = "local-fallback";
-          response = localLogin(email, password, guestFavorites);
-        }
-
-        applyAuthenticatedSession(response, source);
+        const response = await loginAccount({
+          email,
+          password,
+          guestFavorites,
+        });
+        applyAuthenticatedSession(response);
         return true;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Unable to sign in";
-        setError(message);
+        setError(describeAuthError(err));
         return false;
       } finally {
         setIsLoading(false);
@@ -432,29 +333,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const guestFavorites =
         getFavoritesStorageAdapter().mode === "local-temp" ? [...favorites] : [];
       try {
-        let response: AuthSessionResponse;
-        let source: AuthSource = "server";
-        try {
-          response = await registerAccount({
-            email,
-            password,
-            displayName,
-            guestFavorites,
-          });
-        } catch (err) {
-          if (err instanceof ApiError) {
-            throw err;
-          }
-          source = "local-fallback";
-          response = localRegister(email, password, displayName, guestFavorites);
-        }
-
-        applyAuthenticatedSession(response, source);
+        const response = await registerAccount({
+          email,
+          password,
+          displayName,
+          guestFavorites,
+        });
+        applyAuthenticatedSession(response);
         return true;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Unable to create account";
-        setError(message);
+        setError(describeAuthError(err));
         return false;
       } finally {
         setIsLoading(false);
@@ -465,8 +353,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     const activeToken = session?.token;
-    const activeSource = session?.source;
-    if (activeToken && activeSource === "server") {
+    if (activeToken) {
       await logoutAccount(activeToken).catch(() => {});
     }
     writePersistedSession(null);
@@ -478,19 +365,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshFavorites = useCallback(async (): Promise<void> => {
     if (!session) return;
-    if (session.source === "server") {
-      try {
-        const res = await fetchAccountFavorites(session.token);
-        activateAccountStorage(session, res.favorites);
-      } catch {
-        // Keep cached account list if server request fails.
-      }
-      return;
+    try {
+      const res = await fetchAccountFavorites(session.token);
+      activateAccountStorage(session, res.favorites);
+    } catch {
+      // Keep cached account list if server request fails.
     }
-    const vault = loadLocalVault();
-    const record = vault.get(session.user.email);
-    activateAccountStorage(session, record?.favorites ?? []);
   }, [session, activateAccountStorage]);
+
+  const continueAsGuest = useCallback(() => {
+    setIsGuest(true);
+    writeGuestMode(true);
+    setError(null);
+  }, []);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -504,6 +391,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         error,
         authSource: session?.source ?? null,
+        isGuest: isGuest && !session,
+        continueAsGuest,
         clearError,
         login,
         register,

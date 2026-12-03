@@ -12,6 +12,9 @@ import {
 } from "react-native";
 import { Stack, useRouter, type Href } from "expo-router";
 import { useAuth } from "../data/auth-context";
+import { PasswordInput } from "../components/PasswordInput";
+import { checkPassword } from "../data/password-strength";
+import { PasswordChecklist } from "../components/PasswordChecklist";
 
 const ACCENT = "#208AEF";
 const INK = "#101828";
@@ -27,12 +30,16 @@ export default function SignupScreen() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const passwordCheck = checkPassword(password, email);
+  const canSubmit = !isLoading && Boolean(email.trim()) && passwordCheck.ok;
 
   const handleSignup = async () => {
     clearError();
     const ok = await register(email.trim(), password, displayName.trim());
     if (ok) {
-      router.replace("/");
+      // Go back to the map that is already open instead of stacking a new one.
+      router.dismissTo("/");
     }
   };
 
@@ -60,7 +67,7 @@ export default function SignupScreen() {
         keyboardShouldPersistTaps="handled"
         testID="signup-screen"
       >
-        <Stack.Screen options={{ headerShown: false }} />
+        <Stack.Screen options={{ headerShown: false, animation: "slide_from_bottom" }} />
 
         {/* Header navigation bar */}
         <View style={styles.header}>
@@ -136,7 +143,7 @@ export default function SignupScreen() {
 
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Password</Text>
-            <TextInput
+            <PasswordInput
               testID="signup-password-input"
               accessibilityLabel="Password"
               style={styles.input}
@@ -145,11 +152,18 @@ export default function SignupScreen() {
                 setPassword(text);
                 if (error) clearError();
               }}
-              placeholder="At least 6 characters"
+              placeholder="Create a strong password"
               placeholderTextColor={SUBTLE}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
+              autoComplete="new-password"
+              textContentType="newPassword"
+              maxLength={128}
+              onFocus={() => setIsPasswordFocused(true)}
+              onBlur={() => setIsPasswordFocused(false)}
+            />
+            <PasswordChecklist
+              check={passwordCheck}
+              active={isPasswordFocused}
+              testID="signup-password-checklist"
             />
           </View>
 
@@ -157,12 +171,11 @@ export default function SignupScreen() {
           <Pressable
             testID="signup-submit-button"
             accessibilityRole="button"
-            disabled={isLoading || !email.trim() || password.length < 6}
+            disabled={!canSubmit}
             style={({ pressed }) => [
               styles.submitButton,
               pressed && styles.submitButtonPressed,
-              (isLoading || !email.trim() || password.length < 6) &&
-                styles.submitButtonDisabled,
+              !canSubmit && styles.submitButtonDisabled,
             ]}
             onPress={handleSignup}
           >

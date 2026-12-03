@@ -21,14 +21,14 @@ import {
 import { buildPoiFilterFavorite } from "../data/favorites";
 
 describe("CalvinFinder API Client", () => {
-  const originalFetch = global.fetch;
+  const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    global.fetch = jest.fn();
+    globalThis.fetch = jest.fn();
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    globalThis.fetch = originalFetch;
   });
 
   describe("Campus Catalog & Search Endpoints", () => {
@@ -38,7 +38,7 @@ describe("CalvinFinder API Client", () => {
         { id: 2, name: "Hekman Library", isParkingLot: false },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => mockBuildings,
@@ -46,7 +46,7 @@ describe("CalvinFinder API Client", () => {
 
       const result = await getBuildings();
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${API_BASE_URL}/api/v1/buildings`,
         expect.objectContaining({
           method: "GET",
@@ -66,7 +66,7 @@ describe("CalvinFinder API Client", () => {
         floors: [{ level: 1, rooms: ["HL 101"] }],
       };
 
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => mockBuilding,
@@ -74,7 +74,7 @@ describe("CalvinFinder API Client", () => {
 
       const result = await getBuildingById(2);
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${API_BASE_URL}/api/v1/buildings/2`,
         expect.objectContaining({ method: "GET" }),
       );
@@ -86,21 +86,21 @@ describe("CalvinFinder API Client", () => {
         { id: 1, type: "restroom", buildingId: 1, floor: 0, label: "Restroom" },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => mockPois,
       });
 
       const allResult = await getPointsOfInterest();
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${API_BASE_URL}/api/v1/points-of-interest`,
         expect.anything(),
       );
       expect(allResult).toEqual(mockPois);
 
       await getPointsOfInterest("printer");
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${API_BASE_URL}/api/v1/points-of-interest?type=printer`,
         expect.anything(),
       );
@@ -111,7 +111,7 @@ describe("CalvinFinder API Client", () => {
         { kind: "building", id: 2, name: "Hekman Library" },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => mockSearchResults,
@@ -119,7 +119,7 @@ describe("CalvinFinder API Client", () => {
 
       const result = await searchPlaces("library");
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${API_BASE_URL}/api/v1/search?q=library`,
         expect.anything(),
       );
@@ -161,7 +161,7 @@ describe("CalvinFinder API Client", () => {
         ],
       };
 
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: true,
         status: 201,
         text: async () => JSON.stringify(mockResponse),
@@ -174,7 +174,7 @@ describe("CalvinFinder API Client", () => {
         guestFavorites: [guestItem],
       });
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${getApiBaseUrl()}/auth/register`,
         expect.objectContaining({
           method: "POST",
@@ -191,7 +191,7 @@ describe("CalvinFinder API Client", () => {
     });
 
     it("attaches Bearer token for authenticated account and favorites endpoints", async () => {
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: true,
         status: 200,
         text: async () => JSON.stringify({ favorites: [], rows: [] }),
@@ -206,7 +206,7 @@ describe("CalvinFinder API Client", () => {
       await clearAccountFavorites("tok-abc");
       await logoutAccount("tok-abc");
 
-      const calls = (global.fetch as jest.Mock).mock.calls;
+      const calls = (globalThis.fetch as jest.Mock).mock.calls;
       expect(calls).toHaveLength(8);
       expect(calls[2][0]).toBe(`${getApiBaseUrl()}/favorites`);
       expect(calls[2][1].headers.Authorization).toBe("Bearer tok-abc");
@@ -215,7 +215,7 @@ describe("CalvinFinder API Client", () => {
     });
 
     it("throws ApiError with backend status and message on HTTP failure", async () => {
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: false,
         status: 401,
         text: async () => JSON.stringify({ error: "Invalid email or password" }),
