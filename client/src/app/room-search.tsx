@@ -23,6 +23,13 @@ import {
 } from "../data/room-search-data";
 import { getAllRooms, getRoomsOnFloor } from "../data/campus-layout";
 import { CAMPUS_TO_MANIFEST_BUILDINGS } from "../data/campus-places";
+import {
+  getPoiColors,
+  getPoisInBuilding,
+  getPoisOnFloor,
+  parsePoiType,
+  type PoiType,
+} from "../data/points-of-interest";
 import { FavoritesToggleButton } from "../components/FavoritesDrawer";
 import { UserAvatarButton } from "../components/UserAvatarButton";
 import { useFavorites } from "../data/favorites-context";
@@ -62,9 +69,17 @@ const MANIFEST_TO_CAMPUS = new Map<string, string>(
   ]),
 );
 
+const POI_TYPE_NAMES: Record<PoiType, string> = {
+  restroom: "Restrooms",
+  printer: "Printers",
+  water_fountain: "Water fountains",
+  vending: "Vending machines",
+};
+
 function resolveBuildingAndFloor(
   buildingParam?: string,
   floorParam?: string,
+  poiType?: PoiType | null,
 ): { building: CampusBuilding | null; floor: FloorPlan | null } {
   if (!buildingParam) {
     return { building: null, floor: null };
@@ -82,6 +97,12 @@ function resolveBuildingAndFloor(
           (f) =>
             f.label.toLowerCase() === floorParam.toLowerCase() ||
             f.label.toLowerCase().includes(floorParam.toLowerCase()),
+        )
+      : null) ??
+    // Opening for a POI (e.g. restrooms)? Start on the first floor that has one.
+    (poiType
+      ? building.floors.find(
+          (f) => getPoisOnFloor(building.name, f.label, poiType).length > 0,
         )
       : null) ??
     building.floors[0] ??
@@ -171,11 +192,19 @@ export default function RoomSearch() {
     building?: string;
     floor?: string;
     roomId?: string;
+    poi?: string;
   }>();
   const { isFavorite, toggleFavorite } = useFavorites();
 
-  const initial = resolveBuildingAndFloor(params.building, params.floor);
-  const routeParamKey = `${params.building ?? ""}|${params.floor ?? ""}|${params.roomId ?? ""}`;
+  const initialPoiType = parsePoiType(params.poi);
+  const initial = resolveBuildingAndFloor(
+    params.building,
+    params.floor,
+    initialPoiType,
+  );
+  const routeParamKey = `${params.building ?? ""}|${params.floor ?? ""}|${params.roomId ?? ""}|${params.poi ?? ""}`;
+  // Which kind of point of interest to highlight on the plan, if any.
+  const [poiType, setPoiType] = useState<PoiType | null>(initialPoiType);
   const [prevRouteParamKey, setPrevRouteParamKey] = useState(routeParamKey);
 
   const [query, setQuery] = useState(
@@ -206,8 +235,14 @@ export default function RoomSearch() {
 
   if (routeParamKey !== prevRouteParamKey) {
     setPrevRouteParamKey(routeParamKey);
+    const nextPoiType = parsePoiType(params.poi);
+    setPoiType(nextPoiType);
     if (params.building) {
-      const resolved = resolveBuildingAndFloor(params.building, params.floor);
+      const resolved = resolveBuildingAndFloor(
+        params.building,
+        params.floor,
+        nextPoiType,
+      );
       if (resolved.building) {
         setSelectedBuilding(resolved.building);
         setSelectedFloor(resolved.floor);
@@ -426,6 +461,37 @@ export default function RoomSearch() {
       },
     ];
   }, [selectedRoom, selectedFloor]);
+
+  const poisOnFloor = useMemo(
+    () =>
+      poiType && selectedBuilding && selectedFloor
+        ? getPoisOnFloor(selectedBuilding.name, selectedFloor.label, poiType)
+        : [],
+    [poiType, selectedBuilding, selectedFloor],
+  );
+
+  // Other floors of this building that have the chosen POI type.
+  const otherPoiFloors = useMemo(() => {
+    if (!poiType || !selectedBuilding) return [];
+    const labels = new Set(
+      getPoisInBuilding(selectedBuilding.name, poiType).map((p) => p.floor),
+    );
+    return selectedBuilding.floors.filter(
+      (f) => labels.has(f.label) && f.label !== selectedFloor?.label,
+    );
+  }, [poiType, selectedBuilding, selectedFloor]);
+
+  const mapHighlights = useMemo<RoomHighlight[]>(
+    () => [
+      ...poisOnFloor.map((poi) => ({
+        id: poi.id,
+        points: poi.outline,
+        ...getPoiColors(poi),
+      })),
+      ...roomHighlights,
+    ],
+    [poisOnFloor, roomHighlights],
+  );
 
 
 
@@ -741,6 +807,66 @@ export default function RoomSearch() {
             )}
           </View>
 
+          {poiType && (
+            <View style={styles.poiBanner} testID="poi-banner">
+              <View style={styles.poiBannerHeader}>
+                <Text style={styles.poiBannerTitle}>
+                  {poisOnFloor.length > 0
+                    ? `${POI_TYPE_NAMES[poiType]} on ${selectedFloor.label}`
+                    : `No ${POI_TYPE_NAMES[poiType].toLowerCase()} mapped on ${selectedFloor.label} yet`}
+                </Text>
+                <Pressable
+                  testID="poi-banner-close"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hide ${POI_TYPE_NAMES[poiType].toLowerCase()}`}
+                  hitSlop={10}
+                  onPress={() => setPoiType(null)}
+                >
+                  <Text style={styles.poiBannerClose}>×</Text>
+                </Pressable>
+              </View>
+              {poisOnFloor.length > 0 && (
+                <View style={styles.poiLegend}>
+                  {poisOnFloor.map((poi) => (
+                    <View key={poi.id} style={styles.poiLegendItem}>
+                      <View
+                        style={[
+                          styles.poiSwatch,
+                          {
+                            backgroundColor: getPoiColors(poi).fill,
+                            borderColor: getPoiColors(poi).stroke,
+                          },
+                        ]}
+                      />
+                      <Text style={styles.poiLegendText}>{poi.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+              {otherPoiFloors.length > 0 && (
+                <View style={styles.poiLegend}>
+                  <Text style={styles.poiLegendText}>
+                    {poisOnFloor.length > 0 ? "Also on:" : "Try:"}
+                  </Text>
+                  {otherPoiFloors.map((floor) => (
+                    <Pressable
+                      key={floor.label}
+                      testID={`poi-floor-${floor.label}`}
+                      accessibilityRole="button"
+                      style={styles.poiFloorLink}
+                      onPress={() => {
+                        setSelectedFloor(floor);
+                        setSelectedRoomId(null);
+                      }}
+                    >
+                      <Text style={styles.poiFloorLinkText}>{floor.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+
           <View style={styles.planContainer}>
             <FloorMapViewer
               key={`${selectedBuilding.name}-${selectedFloor.label}-${selectedFloor.asset}`}
@@ -748,7 +874,7 @@ export default function RoomSearch() {
               imageWidth={selectedFloor.width}
               imageHeight={selectedFloor.height}
               title={`${selectedBuilding.name} ${selectedFloor.label}`}
-              highlights={roomHighlights}
+              highlights={mapHighlights}
             />
           </View>
         </>
@@ -758,6 +884,68 @@ export default function RoomSearch() {
 }
 
 const styles = StyleSheet.create({
+  poiBanner: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: BORDER,
+    gap: 6,
+  },
+  poiBannerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  poiBannerTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+    color: INK,
+    flexShrink: 1,
+  },
+  poiBannerClose: {
+    fontSize: 20,
+    lineHeight: 20,
+    color: SUBTLE,
+    paddingHorizontal: 4,
+  },
+  poiLegend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 12,
+  },
+  poiLegendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  poiSwatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+    borderWidth: 2,
+    opacity: 0.8,
+  },
+  poiLegendText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+    color: SUBTLE,
+  },
+  poiFloorLink: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: "#EAF3FE",
+  },
+  poiFloorLinkText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    color: ACCENT,
+  },
   container: {
     flex: 1,
     backgroundColor: BG,

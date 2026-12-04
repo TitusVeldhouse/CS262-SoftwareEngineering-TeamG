@@ -31,6 +31,9 @@ const MAX_SCALE = 5;
 export type RoomHighlight = {
   id: string;
   points: readonly MapPoint[];
+  /** Defaults to the blue selected-room style. */
+  fill?: string;
+  stroke?: string;
 };
 
 export type RoutePath = {
@@ -275,6 +278,9 @@ export default function FloorMapViewer({
                   resizeMode="stretch"
                   style={[
                     StyleSheet.absoluteFill,
+                    // Explicit size: on web the image otherwise renders at the
+                    // PNG's own pixel size and drifts away from the SVG overlay.
+                    { width: "100%", height: "100%" },
                     // @ts-ignore - prevent ghost image drag on web
                     { userSelect: "none" },
                   ]}
@@ -298,9 +304,9 @@ export default function FloorMapViewer({
                       <Polygon
                         key={highlight.id}
                         points={toSvgPoints(highlight.points)}
-                        fill="#208AEF"
+                        fill={highlight.fill ?? "#208AEF"}
                         fillOpacity={0.32}
-                        stroke="#1671CB"
+                        stroke={highlight.stroke ?? "#1671CB"}
                         strokeWidth={4}
                       />
                     ))}

@@ -52,7 +52,8 @@
     "lint": "expo lint",
     "test": "jest",
     "test:watch": "jest --watch",
-    "render:floorplans": "node scripts/render-floorplans.mjs"
+    "render:floorplans": "node scripts/render-floorplans.mjs",
+    "find:restrooms": "node scripts/find-restrooms.mjs"
   },
   "private": true,
   "jest": {
