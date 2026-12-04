@@ -25,7 +25,6 @@ import {
 
 // Overlay points use source-PNG pixels so they stay aligned at every zoom level.
 type MapPoint = readonly [number, number];
-const MIN_SCALE = 0.5;
 const MAX_SCALE = 5;
 
 export type RoomHighlight = {
@@ -100,7 +99,16 @@ export default function FloorMapViewer({
     sharedMapHeight.set(mapHeight);
     sharedViewportW.set(viewport.width);
     sharedViewportH.set(viewport.height);
-  }, [mapWidth, mapHeight, viewport.width, viewport.height]);
+  }, [
+    mapWidth,
+    mapHeight,
+    viewport.width,
+    viewport.height,
+    sharedMapWidth,
+    sharedMapHeight,
+    sharedViewportW,
+    sharedViewportH,
+  ]);
 
   const pinch = Gesture.Pinch()
     .onBegin(() => {
@@ -171,8 +179,10 @@ export default function FloorMapViewer({
     }
   };
 
+  // Reset the view only when a different plan is shown, not on every render.
   useEffect(() => {
     recalibrateMap(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset, imageWidth, imageHeight]);
 
   useEffect(() => {
@@ -180,6 +190,7 @@ export default function FloorMapViewer({
       isFirstLayout.current = false;
       recalibrateMap(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewport.width, viewport.height]);
 
   const isLoading =

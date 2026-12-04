@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import { useFonts } from "expo-font";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
@@ -188,6 +191,7 @@ function extractApiBuildingNames(
 
 export default function RoomSearch() {
   const router = useRouter();
+  const compactHeader = useWindowDimensions().width < 480;
   const params = useLocalSearchParams<{
     building?: string;
     floor?: string;
@@ -506,7 +510,12 @@ export default function RoomSearch() {
   const isFloorSaved = floorFavorite ? isFavorite(floorFavorite.id) : false;
 
   return (
-    <View style={styles.container} testID="room-search-screen">
+    <Animated.View
+      // Web has no stack slide animation, so fade the screen in instead.
+      entering={Platform.OS === "web" ? FadeIn.duration(200) : undefined}
+      style={styles.container}
+      testID="room-search-screen"
+    >
       <Stack.Screen
         options={{
           headerShown: false,
@@ -529,8 +538,8 @@ export default function RoomSearch() {
           <Text style={styles.headerTitle}>Room Search</Text>
         </View>
         <View style={styles.headerRight}>
-          <FavoritesToggleButton />
-          <UserAvatarButton />
+          <FavoritesToggleButton compact={compactHeader} />
+          <UserAvatarButton compact={compactHeader} />
         </View>
       </View>
 
@@ -879,7 +888,7 @@ export default function RoomSearch() {
           </View>
         </>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

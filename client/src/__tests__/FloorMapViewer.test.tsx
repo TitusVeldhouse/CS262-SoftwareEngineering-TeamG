@@ -1,9 +1,9 @@
-import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 
+import FloorMapViewer from "../components/FloorMapViewer";
+
 jest.mock("react-native-reanimated", () => {
-  const React = require("react");
-  const { View } = require("react-native");
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     __esModule: true,
     default: {
@@ -25,8 +25,6 @@ jest.mock("react-native-reanimated", () => {
 });
 
 jest.mock("react-native-gesture-handler", () => {
-  const React = require("react");
-  const { View } = require("react-native");
   const chainable = () => ({
     onBegin: () => chainable(),
     onUpdate: () => chainable(),
@@ -42,8 +40,6 @@ jest.mock("react-native-gesture-handler", () => {
     },
   };
 });
-
-import FloorMapViewer from "../components/FloorMapViewer";
 
 describe("FloorMapViewer Component", () => {
   const sampleProps = {

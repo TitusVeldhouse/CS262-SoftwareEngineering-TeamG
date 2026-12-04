@@ -19,6 +19,7 @@ import type {
   FavoritesStorageAdapter,
 } from "../data/favorites";
 import { resetLocalAuthState } from "../data/auth-context";
+import { createFakeAccountServer } from "../test-utils/fake-account-server";
 import { getAllRooms } from "../data/campus-layout";
 
 jest.mock("../components/FloorMapViewer", () => {
@@ -113,16 +114,17 @@ describe("Favorites Storage & Builder Helpers", () => {
 });
 
 describe("Favorites Side Collapsable Menu & Navigation Integration", () => {
-  const originalFetch = global.fetch;
+  const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    global.fetch = jest.fn().mockRejectedValue(new Error("Network offline"));
+    // Sign-up and login need a server; this fake one keeps accounts in memory.
+    globalThis.fetch = createFakeAccountServer().fetch;
     resetLocalFavoritesStorage();
     resetLocalAuthState();
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    globalThis.fetch = originalFetch;
   });
 
   it("starts collapsed and expands/collapses cleanly via toggle, handle, and backdrop", async () => {
@@ -260,7 +262,7 @@ describe("Favorites Side Collapsable Menu & Navigation Integration", () => {
     );
     await fireEvent.changeText(
       screen.getByTestId("account-password-input"),
-      "password123",
+      "Calvin-Maps-42",
     );
     await waitFor(() => {
       expect(
@@ -294,7 +296,7 @@ describe("Favorites Side Collapsable Menu & Navigation Integration", () => {
     );
     await fireEvent.changeText(
       screen.getByTestId("account-password-input"),
-      "password123",
+      "Calvin-Maps-42",
     );
     await waitFor(() => {
       expect(

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Stack, useRouter, type Href } from "expo-router";
 import { useAuth } from "../data/auth-context";
+import { PasswordInput } from "../components/PasswordInput";
 
 const ACCENT = "#208AEF";
 const INK = "#101828";
@@ -22,7 +23,7 @@ const CARD_BG = "#FFFFFF";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { login, isLoading, error, clearError } = useAuth();
+  const { login, isLoading, error, clearError, continueAsGuest } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,13 +32,23 @@ export default function LoginScreen() {
     clearError();
     const ok = await login(email.trim(), password);
     if (ok) {
-      router.replace("/");
+      // Go back to the map that is already open instead of stacking a new one.
+      router.dismissTo("/");
     }
   };
 
   const handleGoToSignup = () => {
     clearError();
     router.push("/signup" as Href);
+  };
+
+  const handleContinueAsGuest = () => {
+    continueAsGuest();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
   };
 
   const handleBack = () => {
@@ -59,7 +70,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         testID="login-screen"
       >
-        <Stack.Screen options={{ headerShown: false }} />
+        <Stack.Screen options={{ headerShown: false, animation: "slide_from_bottom" }} />
 
         {/* Header navigation bar */}
         <View style={styles.header}>
@@ -118,7 +129,7 @@ export default function LoginScreen() {
 
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Password</Text>
-            <TextInput
+            <PasswordInput
               testID="login-password-input"
               accessibilityLabel="Password"
               style={styles.input}
@@ -129,9 +140,6 @@ export default function LoginScreen() {
               }}
               placeholder="Enter your password"
               placeholderTextColor={SUBTLE}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
             />
           </View>
 
@@ -185,7 +193,7 @@ export default function LoginScreen() {
               styles.guestContinueButton,
               pressed && styles.guestContinueButtonPressed,
             ]}
-            onPress={handleBack}
+            onPress={handleContinueAsGuest}
           >
             <Text style={styles.guestContinueButtonText}>Continue as Guest</Text>
           </Pressable>

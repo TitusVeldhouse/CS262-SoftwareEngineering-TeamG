@@ -219,41 +219,6 @@ function nearestOpen(blocked, width, height, cx, cy, maxR) {
   return null;
 }
 
-function convexHull(points) {
-  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (pts.length < 3) return pts;
-  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower = [];
-  for (const p of pts) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-    lower.push(p);
-  }
-  const upper = [];
-  for (let i = pts.length - 1; i >= 0; i--) {
-    const p = pts[i];
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-    upper.push(p);
-  }
-  return lower.slice(0, -1).concat(upper.slice(0, -1));
-}
-
-// Drops hull points that barely change the shape, to keep the data small.
-function simplify(poly, tolerance = 1.5) {
-  if (poly.length <= 4) return poly;
-  let changed = true;
-  let out = poly;
-  while (changed && out.length > 4) {
-    changed = false;
-    for (let i = 0; i < out.length; i++) {
-      const a = out[(i - 1 + out.length) % out.length], b = out[i], c = out[(i + 1) % out.length];
-      const area2 = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-      const base = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
-      if (area2 / base < tolerance) { out = out.filter((_, j) => j !== i); changed = true; break; }
-    }
-  }
-  return out;
-}
-
 // Outer boundary of a set of pixels, as a polygon on pixel corners.
 function contourOf(cells, width) {
   const set = new Set(cells);
@@ -321,18 +286,6 @@ function polygonArea(poly) {
 
 function outlineOf(cells, width) {
   return simplifyRing(contourOf(cells, width), 1.5);
-}
-
-function convexOutlineOf(cells, width) {
-  // Hull of the boundary cells' outer corners.
-  const set = new Set(cells);
-  const pts = [];
-  for (const i of cells) {
-    if (set.has(i - 1) && set.has(i + 1) && set.has(i - width) && set.has(i + width)) continue;
-    const x = i % width, y = (i - x) / width;
-    pts.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]);
-  }
-  return simplify(convexHull(pts)).map(([x, y]) => [Math.round(x), Math.round(y)]);
 }
 
 // Grows a region by up to r pixels without crossing walls.

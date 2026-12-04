@@ -11,6 +11,9 @@ import {
 import { useRouter } from "expo-router";
 import { useFavorites } from "../data/favorites-context";
 import { useAuth } from "../data/auth-context";
+import { PasswordInput } from "./PasswordInput";
+import { checkPassword } from "../data/password-strength";
+import { PasswordChecklist } from "./PasswordChecklist";
 import {
   buildBuildingFavorite,
   buildPoiFilterFavorite,
@@ -74,8 +77,11 @@ function matchesFilter(item: FavoritePlace, filter: DrawerFilter): boolean {
 
 export function FavoritesToggleButton({
   testID = "favorites-menu-toggle",
+  compact = false,
 }: {
   testID?: string;
+  /** Icon only, for narrow phone headers. */
+  compact?: boolean;
 }) {
   const { favorites, isDrawerOpen, toggleDrawer } = useFavorites();
   const count = favorites.length;
@@ -104,14 +110,16 @@ export function FavoritesToggleButton({
       >
         {count > 0 ? "★" : "☆"}
       </Text>
-      <Text
-        style={[
-          styles.toggleLabel,
-          isDrawerOpen && styles.toggleTextActive,
-        ]}
-      >
-        Favorites
-      </Text>
+      {!compact && (
+        <Text
+          style={[
+            styles.toggleLabel,
+            isDrawerOpen && styles.toggleTextActive,
+          ]}
+        >
+          Favorites
+        </Text>
+      )}
       {count > 0 && (
         <View
           style={[
@@ -167,6 +175,14 @@ export default function FavoritesDrawer() {
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [displayNameInput, setDisplayNameInput] = useState("");
+  const isRegistering = authMode === "register";
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const passwordCheck = checkPassword(passwordInput, emailInput);
+  // New accounts must meet the strength rules; signing in only needs a password.
+  const canSubmitAuth =
+    !isAuthLoading &&
+    Boolean(emailInput.trim()) &&
+    (isRegistering ? passwordCheck.ok : passwordInput.length > 0);
 
   const handleAuthSubmit = async () => {
     const trimmedEmail = emailInput.trim();
@@ -545,18 +561,28 @@ export default function FavoritesDrawer() {
                 autoCorrect={false}
               />
 
-              <TextInput
+              <PasswordInput
                 testID="account-password-input"
                 accessibilityLabel="Account password"
                 style={styles.authInput}
                 value={passwordInput}
                 onChangeText={setPasswordInput}
-                placeholder="Password (min 6 characters)"
+                placeholder={isRegistering ? "Create a strong password" : "Password"}
                 placeholderTextColor={SUBTLE}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
+                autoComplete={isRegistering ? "new-password" : "current-password"}
+                textContentType={isRegistering ? "newPassword" : "password"}
+                maxLength={128}
+                onFocus={() => setIsPasswordFocused(true)}
+                onBlur={() => setIsPasswordFocused(false)}
               />
+
+              {isRegistering && (
+                <PasswordChecklist
+                  check={passwordCheck}
+                  active={isPasswordFocused}
+                  testID="account-password-checklist"
+                />
+              )}
 
               {authError && (
                 <Text style={styles.authErrorText} testID="account-auth-error">
@@ -567,11 +593,11 @@ export default function FavoritesDrawer() {
               <Pressable
                 testID="account-submit-button"
                 accessibilityRole="button"
-                disabled={isAuthLoading}
+                disabled={!canSubmitAuth}
                 style={({ pressed }) => [
                   styles.authSubmitButton,
                   pressed && styles.authSubmitButtonPressed,
-                  isAuthLoading && styles.authSubmitButtonDisabled,
+                  !canSubmitAuth && styles.authSubmitButtonDisabled,
                 ]}
                 onPress={() => {
                   void handleAuthSubmit();

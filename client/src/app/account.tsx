@@ -40,7 +40,7 @@ export default function AccountScreen() {
 
   const handleSignOut = async () => {
     await logout();
-    router.replace("/");
+    router.dismissTo("/");
   };
 
   const displayName = profile?.display_name || user?.email?.split("@")[0] || "User";

@@ -13,7 +13,7 @@ describe('Server-Side Favorites List Ingestion & Management', () => {
 
     const reg = await request(app).post('/api/v1/auth/register').send({
       email: 'tester@calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
       displayName: 'Test User',
     });
     userToken = reg.body.token;
@@ -21,7 +21,7 @@ describe('Server-Side Favorites List Ingestion & Management', () => {
 
     const otherReg = await request(app).post('/api/v1/auth/register').send({
       email: 'other@calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
       displayName: 'Other User',
     });
     otherToken = otherReg.body.token;
@@ -295,7 +295,7 @@ describe('Server-Side Favorites List Ingestion & Management', () => {
     it('catches and ingests a guest favorites list during user registration', async () => {
       const regWithList = await request(app).post('/api/v1/auth/register').send({
         email: 'newguest@calvin.edu',
-        password: 'password123',
+        password: 'Calvin-Maps-42',
         displayName: 'Guest User',
         guestFavorites: [
           {
@@ -315,7 +315,7 @@ describe('Server-Side Favorites List Ingestion & Management', () => {
     it('catches and ingests a guest favorites list during user login', async () => {
       const loginWithList = await request(app).post('/api/v1/auth/login').send({
         email: 'tester@calvin.edu',
-        password: 'password123',
+        password: 'Calvin-Maps-42',
         guestFavorites: [
           {
             id: 'room:HH-211',

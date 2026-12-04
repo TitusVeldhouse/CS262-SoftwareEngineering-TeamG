@@ -16,7 +16,7 @@ describe("End-to-End Campus & Indoor Map Navigation", () => {
   it("Journey 1: Full user loop from the campus map through a floor plan and back", async () => {
     await renderRouter("src/app", { initialUrl: "/" });
     expect(screen.getByTestId("finder-screen")).toBeTruthy();
-    expect(screen.getByTestId("campus-map-scroll-vertical")).toBeTruthy();
+    expect(screen.getByTestId("campus-map")).toBeTruthy();
 
     // 3. User adjusts map controls (zoom in and zoom out)
     const zoomIn = screen.getByTestId("zoom-in");

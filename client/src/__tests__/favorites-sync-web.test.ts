@@ -22,7 +22,7 @@ import {
 } from "../data/favorites";
 
 describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
-  const originalFetch = global.fetch;
+  const originalFetch = globalThis.fetch;
   const originalLocalStorage = (globalThis as { localStorage?: Storage }).localStorage;
 
   const mockStorageMap = new Map<string, string>();
@@ -40,13 +40,13 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
   } as Storage;
 
   beforeEach(() => {
-    global.fetch = jest.fn();
+    globalThis.fetch = jest.fn();
     mockStorageMap.clear();
     (globalThis as { localStorage?: Storage }).localStorage = mockLocalStorage;
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    globalThis.fetch = originalFetch;
     (globalThis as { localStorage?: Storage }).localStorage = originalLocalStorage;
   });
 
@@ -100,7 +100,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         ],
       };
 
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () => JSON.stringify(mockResponse),
@@ -108,8 +108,8 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
 
       const result = await syncAccountFavorites("test-token-xyz", sampleList);
 
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      const [url, requestInit] = (global.fetch as jest.Mock).mock.calls[0];
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      const [url, requestInit] = (globalThis.fetch as jest.Mock).mock.calls[0];
       expect(url).toBe(`${getApiBaseUrl()}/favorites`);
       expect(requestInit.method).toBe("PUT");
       expect(requestInit.headers).toEqual({
@@ -132,7 +132,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () =>
@@ -141,14 +141,14 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
 
       await syncAccountFavorites("token-abc", incomingList, { merge: true });
 
-      const [, requestInit] = (global.fetch as jest.Mock).mock.calls[0];
+      const [, requestInit] = (globalThis.fetch as jest.Mock).mock.calls[0];
       const parsedBody = JSON.parse(requestInit.body);
       expect(parsedBody.merge).toBe(true);
       expect(parsedBody.favorites).toEqual(incomingList);
     });
 
     it("sends empty list to reset/clear favorites on server", async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () => JSON.stringify({ favorites: [], rows: [] }),
@@ -158,7 +158,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
       expect(result.favorites).toEqual([]);
       expect(result.rows).toEqual([]);
 
-      const [, requestInit] = (global.fetch as jest.Mock).mock.calls[0];
+      const [, requestInit] = (globalThis.fetch as jest.Mock).mock.calls[0];
       expect(JSON.parse(requestInit.body)).toEqual({ favorites: [] });
     });
 
@@ -179,7 +179,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         rows: [],
       };
 
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 201,
         text: async () => JSON.stringify(mockReturn),
@@ -187,7 +187,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
 
       const res = await addAccountFavorite("token-123", newFav);
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${getApiBaseUrl()}/favorites`,
         expect.objectContaining({
           method: "POST",
@@ -203,7 +203,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
     });
 
     it("URL-encodes favorite identifiers when sending DELETE requests", async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () => JSON.stringify({ favorites: [], rows: [] }),
@@ -211,7 +211,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
 
       await removeAccountFavorite("tok", "poi:Water Fountains");
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${getApiBaseUrl()}/favorites/poi%3AWater%20Fountains`,
         expect.objectContaining({
           method: "DELETE",
@@ -223,7 +223,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
     });
 
     it("sends DELETE /api/v1/favorites to clear user account favorites", async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () => JSON.stringify({ favorites: [], rows: [] }),
@@ -231,7 +231,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
 
       await clearAccountFavorites("tok");
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${getApiBaseUrl()}/favorites`,
         expect.objectContaining({
           method: "DELETE",
@@ -287,7 +287,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () =>
@@ -385,7 +385,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 200,
         text: async () =>
@@ -404,7 +404,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         guestFavorites: guestFavs,
       });
 
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(globalThis.fetch).toHaveBeenCalledWith(
         `${getApiBaseUrl()}/auth/login`,
         expect.objectContaining({
           method: "POST",
@@ -431,7 +431,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
         },
       ];
 
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
+      (globalThis.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         status: 201,
         text: async () =>
@@ -458,7 +458,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
 
   describe("Error Handling & Guest Storage Isolation", () => {
     it("throws ApiError with status and message when server reports 401 or 400", async () => {
-      (global.fetch as jest.Mock).mockResolvedValue({
+      (globalThis.fetch as jest.Mock).mockResolvedValue({
         ok: false,
         status: 401,
         text: async () => JSON.stringify({ error: "Authentication required" }),
@@ -486,7 +486,7 @@ describe("Web-Side Favorites Sync & Import (Standalone Unit Tests)", () => {
       expect(guestStorage.load()).toHaveLength(0);
 
       // Verify zero network calls were made
-      expect(global.fetch).not.toHaveBeenCalled();
+      expect(globalThis.fetch).not.toHaveBeenCalled();
     });
   });
 });

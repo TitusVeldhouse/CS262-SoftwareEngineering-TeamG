@@ -148,7 +148,7 @@ describe("Restrooms filter on the campus map", () => {
 
     await fireEvent.press(screen.getByTestId("poi-Restrooms"));
     expect(screen.getByTestId("floor-plan-poi-summary")).toHaveTextContent(
-      /^Restrooms on floor plans: Level 0 \(\d+\), Level 1 \(2\), Level 2 \(2\), Level 3 \(2\)$/,
+      /^\d+ restrooms · Levels 0, 1, 2, 3$/,
     );
 
     await fireEvent.press(screen.getByTestId("enter-building-button"));
