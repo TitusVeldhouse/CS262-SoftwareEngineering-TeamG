@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -41,14 +42,17 @@ import {
   buildRoomFavorite,
 } from "../data/favorites";
 import { getBuildings, searchPlaces } from "../services/api";
+import { CALVIN_COLORS } from "../theme/colors";
 
-const ACCENT = "#208AEF";
-const INK = "#101828";
-const SUBTLE = "#5B6472";
-const BG = "#F6F8FB";
-const BORDER = "#E6EAF0";
-const GOLD = "#D97706";
-const GOLD_BG = "#FEF3C7";
+const CALVIN_FINDER_MARK = require("../../assets/images/calvin-finder-mark.png");
+
+const ACCENT = CALVIN_COLORS.maroon;
+const INK = CALVIN_COLORS.ink;
+const SUBTLE = CALVIN_COLORS.subtle;
+const BG = CALVIN_COLORS.surface;
+const BORDER = CALVIN_COLORS.border;
+const GOLD = CALVIN_COLORS.goldDark;
+const GOLD_BG = CALVIN_COLORS.goldLight;
 const ACADEMIC_BUILDINGS = new Set([
   "Covenant Fine Arts Center",
   "Devries Hall",
@@ -222,6 +226,8 @@ export default function RoomSearch() {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(
     params.roomId ?? null,
   );
+  // Incrementing this key lets the map refocus even when the same room is reselected.
+  const [roomFocusKey, setRoomFocusKey] = useState(0);
   const [showResults, setShowResults] = useState(!initial.building);
   const [apiBuildingNames, setApiBuildingNames] = useState<string[]>([]);
   const [apiBuildingNamesById, setApiBuildingNamesById] = useState<
@@ -251,6 +257,9 @@ export default function RoomSearch() {
         setSelectedBuilding(resolved.building);
         setSelectedFloor(resolved.floor);
         setSelectedRoomId(params.roomId ?? null);
+        if (params.roomId) {
+          setRoomFocusKey((previous) => previous + 1);
+        }
         setQuery(resolved.building.name);
         setShowResults(false);
       }
@@ -358,9 +367,6 @@ export default function RoomSearch() {
     ? getAllRooms()
         .filter((room) => {
           if (!availableBuildings.has(room.building)) return false;
-          if (!fontsLoaded) {
-            return <View style={styles.container} testID="room-search-loading" />;
-          }
 
           return (
             room.id.toLowerCase().includes(normalizedQuery) ||
@@ -408,6 +414,7 @@ export default function RoomSearch() {
     setSelectedBuilding(resolved.building);
     setSelectedFloor(resolved.floor);
     setSelectedRoomId(roomId);
+    setRoomFocusKey((previous) => previous + 1);
     setQuery(resolved.building.name);
     setShowResults(false);
   };
@@ -443,29 +450,6 @@ export default function RoomSearch() {
     [roomsOnFloor, selectedRoomId],
   );
 
-  const roomHighlights = useMemo<RoomHighlight[]>(() => {
-    if (!selectedRoom?.coordinates || !selectedFloor) return [];
-    const [cx, cy] = selectedRoom.coordinates;
-    const w = selectedFloor.width ?? 1200;
-    const h = selectedFloor.height ?? 1000;
-    const halfBox = 38;
-    const x1 = Math.max(0, cx - halfBox);
-    const y1 = Math.max(0, cy - halfBox);
-    const x2 = Math.min(w, cx + halfBox);
-    const y2 = Math.min(h, cy + halfBox);
-    return [
-      {
-        id: selectedRoom.id,
-        points: [
-          [x1, y1],
-          [x2, y1],
-          [x2, y2],
-          [x1, y2],
-        ],
-      },
-    ];
-  }, [selectedRoom, selectedFloor]);
-
   const poisOnFloor = useMemo(
     () =>
       poiType && selectedBuilding && selectedFloor
@@ -485,16 +469,16 @@ export default function RoomSearch() {
     );
   }, [poiType, selectedBuilding, selectedFloor]);
 
+  // POIs retain their mapped outlines. Selected rooms use a dedicated
+  // center marker in FloorMapViewer rather than an invented square boundary.
   const mapHighlights = useMemo<RoomHighlight[]>(
-    () => [
-      ...poisOnFloor.map((poi) => ({
+    () =>
+      poisOnFloor.map((poi) => ({
         id: poi.id,
         points: poi.outline,
         ...getPoiColors(poi),
       })),
-      ...roomHighlights,
-    ],
-    [poisOnFloor, roomHighlights],
+    [poisOnFloor],
   );
 
 
@@ -508,6 +492,10 @@ export default function RoomSearch() {
         )
       : null;
   const isFloorSaved = floorFavorite ? isFavorite(floorFavorite.id) : false;
+
+  if (!fontsLoaded) {
+    return <View style={styles.container} testID="room-search-loading" />;
+  }
 
   return (
     <Animated.View
@@ -535,7 +523,16 @@ export default function RoomSearch() {
           >
             <Text style={styles.backButtonText}>‹</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>Room Search</Text>
+          <Image
+            source={CALVIN_FINDER_MARK}
+            style={{ width: 34, height: 34 }}
+            resizeMode="contain"
+            accessibilityLabel="Calvin Finder logo"
+          />
+          <View style={styles.headerTitleGroup}>
+            <Text style={styles.headerTitle}>Room Search</Text>
+            <Text style={styles.headerEyebrow}>CAMPUS DIRECTORY</Text>
+          </View>
         </View>
         <View style={styles.headerRight}>
           <FavoritesToggleButton compact={compactHeader} />
@@ -549,6 +546,7 @@ export default function RoomSearch() {
           !selectedBuilding && styles.searchAreaExpanded,
         ]}
       >
+        <Text style={styles.searchEyebrow}>FIND A BUILDING OR ROOM</Text>
         <TextInput
           testID="building-search-input"
           accessibilityLabel="Search campus buildings and rooms"
@@ -772,11 +770,14 @@ export default function RoomSearch() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: isRoomSelected }}
                         style={styles.roomChipMain}
-                        onPress={() =>
-                          setSelectedRoomId((prev) =>
-                            prev === room.id ? null : room.id,
-                          )
-                        }
+                        onPress={() => {
+                          if (isRoomSelected) {
+                            setSelectedRoomId(null);
+                          } else {
+                            setSelectedRoomId(room.id);
+                            setRoomFocusKey((previous) => previous + 1);
+                          }
+                        }}
                       >
                         <Text
                           style={[
@@ -884,6 +885,18 @@ export default function RoomSearch() {
               imageHeight={selectedFloor.height}
               title={`${selectedBuilding.name} ${selectedFloor.label}`}
               highlights={mapHighlights}
+              focusPoint={selectedRoom?.coordinates}
+              focusKey={roomFocusKey}
+              focusLabel={
+                selectedRoom
+                  ? selectedRoom.name ?? `Room ${selectedRoom.roomNumber}`
+                  : undefined
+              }
+              focusSubtitle={
+                selectedRoom
+                  ? `${selectedBuilding.name} · ${selectedFloor.label} · ${selectedRoom.roomNumber}`
+                  : undefined
+              }
             />
           </View>
         </>
@@ -896,13 +909,13 @@ const styles = StyleSheet.create({
   poiBanner: {
     marginHorizontal: 16,
     marginBottom: 8,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 14,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: CALVIN_COLORS.goldLight,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: BORDER,
-    gap: 6,
+    borderColor: "#E8D98A",
+    gap: 8,
   },
   poiBannerHeader: {
     flexDirection: "row",
@@ -948,7 +961,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: "#EAF3FE",
+    backgroundColor: CALVIN_COLORS.maroonLight,
   },
   poiFloorLinkText: {
     fontFamily: "Inter_600SemiBold",
@@ -963,12 +976,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 56,
-    paddingBottom: 16,
-    paddingHorizontal: 20,
-    backgroundColor: "#FFFFFF",
+    paddingTop: 54,
+    paddingBottom: 14,
+    paddingHorizontal: 18,
+    backgroundColor: CALVIN_COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
+    gap: 10,
   },
   headerRight: {
     flexDirection: "row",
@@ -978,59 +992,92 @@ const styles = StyleSheet.create({
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 1,
+    gap: 8,
+  },
+  headerTitleGroup: {
+    flexShrink: 1,
+    justifyContent: "center",
+  },
+  headerEyebrow: {
+    marginTop: 2,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 9,
+    letterSpacing: 1.1,
+    color: GOLD,
   },
   backButton: {
-    marginRight: 12,
-    paddingVertical: 4,
-    paddingHorizontal: 4,
+    width: 38,
+    height: 38,
+    marginRight: 2,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: CALVIN_COLORS.maroonLight,
+    borderWidth: 1,
+    borderColor: CALVIN_COLORS.border,
   },
   backButtonText: {
     fontFamily: "Inter_700Bold",
     fontSize: 26,
-    color: INK,
-    lineHeight: 26,
+    color: ACCENT,
+    lineHeight: 28,
   },
   headerTitle: {
     fontFamily: "Inter_700Bold",
-    fontSize: 20,
+    fontSize: 18,
     color: INK,
   },
   searchArea: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 12,
+    backgroundColor: BG,
+  },
+  searchEyebrow: {
+    marginBottom: 8,
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 1.1,
+    color: CALVIN_COLORS.maroon,
   },
   searchAreaExpanded: {
     flex: 1,
     minHeight: 0,
   },
   searchInput: {
-    height: 48,
+    height: 52,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 8,
-    paddingHorizontal: 14,
+    borderRadius: 14,
+    paddingHorizontal: 16,
     fontFamily: "Inter_400Regular",
-    fontSize: 16,
+    fontSize: 15,
     color: INK,
-    backgroundColor: BG,
+    backgroundColor: CALVIN_COLORS.white,
+    shadowColor: CALVIN_COLORS.maroonDark,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
   buildingResults: {
-    maxHeight: 208,
-    marginTop: 8,
+    maxHeight: 224,
+    marginTop: 10,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    backgroundColor: CALVIN_COLORS.white,
+    overflow: "hidden",
   },
   buildingResultsExpanded: {
     flex: 1,
     maxHeight: "100%",
   },
   buildingOption: {
-    minHeight: 48,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1038,15 +1085,17 @@ const styles = StyleSheet.create({
     borderBottomColor: BORDER,
   },
   buildingSectionTitle: {
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 6,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
-    color: SUBTLE,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 7,
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 0.9,
+    color: CALVIN_COLORS.maroon,
+    textTransform: "uppercase",
   },
   optionPressed: {
-    backgroundColor: "#EAF3FE",
+    backgroundColor: CALVIN_COLORS.maroonLight,
   },
   buildingName: {
     flex: 1,
@@ -1083,8 +1132,10 @@ const styles = StyleSheet.create({
     color: SUBTLE,
   },
   floorPicker: {
-    paddingTop: 18,
-    backgroundColor: "#FFFFFF",
+    paddingTop: 16,
+    backgroundColor: CALVIN_COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: BORDER,
   },
   buildingHeaderRow: {
     paddingHorizontal: 20,
@@ -1107,12 +1158,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   favoriteFloorButton: {
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 11,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.white,
   },
   favoriteChipSaved: {
     borderColor: "#FCD34D",
@@ -1127,12 +1178,12 @@ const styles = StyleSheet.create({
     color: GOLD,
   },
   exitToCampusButton: {
-    backgroundColor: "#16A34A",
+    backgroundColor: CALVIN_COLORS.maroon,
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 7,
-    paddingHorizontal: 11,
-    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 11,
     shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 3,
@@ -1141,8 +1192,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   exitToCampusButtonPressed: {
-    backgroundColor: "#15803D",
-    opacity: 0.9,
+    backgroundColor: CALVIN_COLORS.maroonDark,
+    opacity: 0.92,
   },
   exitToCampusButtonIcon: {
     color: "#FFFFFF",
@@ -1160,13 +1211,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   floorOption: {
-    minHeight: 36,
+    minHeight: 40,
     justifyContent: "center",
-    paddingHorizontal: 13,
+    paddingHorizontal: 15,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    borderRadius: 11,
+    backgroundColor: CALVIN_COLORS.white,
   },
   floorOptionActive: {
     borderColor: ACCENT,
@@ -1191,7 +1242,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 999,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: CALVIN_COLORS.white,
     overflow: "hidden",
   },
   roomChipGroupActive: {
@@ -1224,6 +1275,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 280,
     overflow: "hidden",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: BORDER,
   },
 });

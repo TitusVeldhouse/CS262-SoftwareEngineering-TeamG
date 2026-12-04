@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, type ComponentRef } from "react";
 import {
   Text,
+  Image,
   View,
   Pressable,
   ScrollView,
@@ -43,16 +44,18 @@ import ZoomableMap, {
   useZoomReveal,
   type MapFocus,
 } from "../components/ZoomableMap";
+import { CALVIN_COLORS } from "../theme/colors";
 
 export { LOCATIONS, CAMPUS_TO_MANIFEST_BUILDINGS, POINTS_OF_INTEREST };
 
-// Shared color palette for this screen.
-const ACCENT = "#208AEF";
-const INK = "#101828";
-const SUBTLE = "#5B6472";
-const CARD_BG = "#FFFFFF";
-const BORDER = "#E6EAF0";
+// CalvinFinder brand palette: maroon leads, gold is the accent.
+const ACCENT = CALVIN_COLORS.maroon;
+const INK = CALVIN_COLORS.ink;
+const SUBTLE = CALVIN_COLORS.subtle;
+const CARD_BG = CALVIN_COLORS.surface;
+const BORDER = CALVIN_COLORS.border;
 const CAMPUS_MAP_IMAGE = require("../../assets/images/campus-map.png");
+const CALVIN_FINDER_MARK = require("../../assets/images/calvin-finder-mark.png");
 const CAMPUS_MAP_WIDTH = 2479;
 const CAMPUS_MAP_HEIGHT = 1944;
 
@@ -286,15 +289,38 @@ export default function Finder() {
   const openFloorPlan = (locationName: string) =>
     router.push({ pathname: "/room-search", params: floorPlanParams(locationName) });
 
+  // Use the same alphabetical order as search so next/previous navigation is predictable.
+  const selectedLocationIndex = Math.max(
+    0,
+    SORTED_LOCATIONS.findIndex((location) => location.name === selected),
+  );
+  const navigateLocation = (direction: -1 | 1) => {
+    const nextIndex =
+      (selectedLocationIndex + direction + SORTED_LOCATIONS.length) %
+      SORTED_LOCATIONS.length;
+    selectLocation(SORTED_LOCATIONS[nextIndex].name);
+  };
+
   return (
     <View style={styles.container} testID="finder-screen">
       {/* Hide the default expo-router header; this screen has its own. */}
       <Stack.Screen options={{ headerShown: false }} />
 
       <View style={styles.header}>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          Calvin Finder
-        </Text>
+        <View style={styles.headerBrand}>
+          <Image
+            source={CALVIN_FINDER_MARK}
+            style={{ width: 42, height: 42 }}
+            resizeMode="contain"
+            accessibilityLabel="Calvin Finder logo"
+          />
+          <View style={styles.headerBrandText}>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              Calvin Finder
+            </Text>
+            <Text style={styles.headerEyebrow}>CAMPUS NAVIGATOR</Text>
+          </View>
+        </View>
         <View style={styles.headerRight}>
           <FavoritesToggleButton compact={compactHeader} />
           <UserAvatarButton compact={compactHeader} />
@@ -520,7 +546,8 @@ export default function Finder() {
           )}
         </View>
 
-        {/* Card summarizing whichever location is currently selected. */}
+        {/* Selected building card. The large previous/next controls make pins
+            optional, especially on smaller phone screens. */}
         {activeLocation && (
           <Animated.View
             key={activeLocation.name}
@@ -528,64 +555,107 @@ export default function Finder() {
             style={styles.resultCard}
             testID="result-card"
           >
-            <View style={styles.resultCardTextWrap}>
-              <Text style={styles.resultTitle} numberOfLines={1}>
-                {activeLocation.name}
-              </Text>
-              {floorPlanPoiText ? (
-                <Text style={styles.resultPoiLine} testID="floor-plan-poi-summary">
-                  {floorPlanPoiText}
+            <View style={styles.resultCardTop}>
+              <View style={styles.resultCardTextWrap}>
+                <Text style={styles.resultEyebrow}>SELECTED LOCATION</Text>
+                <Text style={styles.resultTitle} numberOfLines={1}>
+                  {activeLocation.name}
                 </Text>
-              ) : (
-                <Text style={styles.resultSubtitle}>{buildingSubtitle}</Text>
-              )}
-            </View>
-            <View style={styles.resultCardActions}>
-              {(() => {
-                const buildingFav = buildBuildingFavorite(
-                  activeLocation.name,
-                  CAMPUS_TO_MANIFEST_BUILDINGS[activeLocation.name],
-                );
-                const saved = isFavorite(buildingFav.id);
-                return (
+                {floorPlanPoiText ? (
+                  <Text style={styles.resultPoiLine} testID="floor-plan-poi-summary">
+                    {floorPlanPoiText}
+                  </Text>
+                ) : (
+                  <Text style={styles.resultSubtitle}>{buildingSubtitle}</Text>
+                )}
+              </View>
+              <View style={styles.resultCardActions}>
+                {(() => {
+                  const buildingFav = buildBuildingFavorite(
+                    activeLocation.name,
+                    CAMPUS_TO_MANIFEST_BUILDINGS[activeLocation.name],
+                  );
+                  const saved = isFavorite(buildingFav.id);
+                  return (
+                    <Pressable
+                      testID="favorite-building-button"
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: saved }}
+                      accessibilityLabel={
+                        saved
+                          ? `Remove ${activeLocation.name} from favorites`
+                          : `Save ${activeLocation.name} to favorites`
+                      }
+                      hitSlop={6}
+                      style={({ pressed }) => [
+                        styles.favoriteBuildingButton,
+                        saved && styles.favoriteBuildingButtonSaved,
+                        pressed && styles.enterBuildingButtonPressed,
+                      ]}
+                      onPress={() => toggleFavorite(buildingFav)}
+                    >
+                      <Text
+                        style={[styles.favoriteBuildingStar, saved && styles.starActive]}
+                      >
+                        {saved ? "★" : "☆"}
+                      </Text>
+                    </Pressable>
+                  );
+                })()}
+                {CAMPUS_TO_MANIFEST_BUILDINGS[activeLocation.name] && (
                   <Pressable
-                    testID="favorite-building-button"
+                    testID="enter-building-button"
                     accessibilityRole="button"
-                    accessibilityState={{ selected: saved }}
-                    accessibilityLabel={
-                      saved
-                        ? `Remove ${activeLocation.name} from favorites`
-                        : `Save ${activeLocation.name} to favorites`
-                    }
+                    accessibilityLabel={`View ${activeLocation.name} Floor Plan`}
                     style={({ pressed }) => [
-                      styles.favoriteBuildingButton,
-                      saved && styles.favoriteBuildingButtonSaved,
+                      styles.enterBuildingButton,
                       pressed && styles.enterBuildingButtonPressed,
                     ]}
-                    onPress={() => toggleFavorite(buildingFav)}
+                    onPress={() => openFloorPlan(activeLocation.name)}
                   >
-                    <Text
-                      style={[styles.favoriteBuildingStar, saved && styles.starActive]}
-                    >
-                      {saved ? "★" : "☆"}
-                    </Text>
+                    <Text style={styles.enterBuildingButtonText}>View Floor Plan ›</Text>
                   </Pressable>
-                );
-              })()}
-              {CAMPUS_TO_MANIFEST_BUILDINGS[activeLocation.name] && (
+                )}
+              </View>
+            </View>
+
+            <View style={styles.locationNavigation} testID="location-navigation">
+              <View style={styles.locationPositionWrap}>
+                <Text style={styles.locationPositionLabel}>CAMPUS LOCATIONS</Text>
+                <Text style={styles.locationPositionValue} testID="location-position">
+                  {String(selectedLocationIndex + 1).padStart(2, "0")} / {String(SORTED_LOCATIONS.length).padStart(2, "0")}
+                </Text>
+              </View>
+              <View style={styles.locationNavigationButtons}>
                 <Pressable
-                  testID="enter-building-button"
+                  testID="previous-location-button"
                   accessibilityRole="button"
-                  accessibilityLabel={`View ${activeLocation.name} Floor Plan`}
+                  accessibilityLabel="Previous building"
+                  accessibilityHint="Selects the previous campus location and moves the map to it."
+                  hitSlop={4}
                   style={({ pressed }) => [
-                    styles.enterBuildingButton,
-                    pressed && styles.enterBuildingButtonPressed,
+                    styles.locationNavigationButton,
+                    pressed && styles.locationNavigationButtonPressed,
                   ]}
-                  onPress={() => openFloorPlan(activeLocation.name)}
+                  onPress={() => navigateLocation(-1)}
                 >
-                  <Text style={styles.enterBuildingButtonText}>View Floor Plan ›</Text>
+                  <Text style={styles.locationNavigationButtonText}>‹</Text>
                 </Pressable>
-              )}
+                <Pressable
+                  testID="next-location-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Next building"
+                  accessibilityHint="Selects the next campus location and moves the map to it."
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.locationNavigationButton,
+                    pressed && styles.locationNavigationButtonPressed,
+                  ]}
+                  onPress={() => navigateLocation(1)}
+                >
+                  <Text style={styles.locationNavigationButtonText}>›</Text>
+                </Pressable>
+              </View>
             </View>
           </Animated.View>
         )}
@@ -619,9 +689,27 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     paddingHorizontal: 16,
     backgroundColor: CARD_BG,
-    borderBottomWidth: 1,
-    borderBottomColor: BORDER,
+    borderBottomWidth: 2,
+    borderBottomColor: CALVIN_COLORS.gold,
     gap: 8,
+  },
+  headerBrand: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  headerBrandText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  headerEyebrow: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 8,
+    letterSpacing: 1.15,
+    color: CALVIN_COLORS.goldDark,
   },
   headerRight: {
     flexDirection: "row",
@@ -631,8 +719,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: "Inter_700Bold",
-    fontSize: 20,
-    color: INK,
+    fontSize: 19,
+    color: ACCENT,
     flexShrink: 1,
   },
   poiNav: {
@@ -661,8 +749,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   poiChipGroupActive: {
-    borderColor: ACCENT,
-    backgroundColor: "#EFF6FF",
+    borderColor: CALVIN_COLORS.gold,
+    backgroundColor: CALVIN_COLORS.goldLight,
   },
   poiItem: {
     flexDirection: "row",
@@ -677,7 +765,7 @@ const styles = StyleSheet.create({
     color: SUBTLE,
   },
   starActive: {
-    color: "#D97706",
+    color: CALVIN_COLORS.goldDark,
   },
   checkbox: {
     width: 14,
@@ -707,18 +795,19 @@ const styles = StyleSheet.create({
     color: INK,
   },
   poiLabelActive: {
-    color: "#1660B8",
+    color: CALVIN_COLORS.maroonDark,
+    fontFamily: "Inter_600SemiBold",
   },
   mapContainer: {
     flex: 1,
-    backgroundColor: "#EEF1F4",
+    backgroundColor: CALVIN_COLORS.mapBackground,
     overflow: "hidden",
     position: "relative",
   },
   centerMapButton: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: CALVIN_COLORS.maroonLight,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 20,
@@ -734,7 +823,7 @@ const styles = StyleSheet.create({
   centerMapButtonText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 12,
-    color: INK,
+    color: ACCENT,
   },
   pinWrapper: {
     width: 44,
@@ -746,7 +835,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "#208AEF",
+    backgroundColor: CALVIN_COLORS.pinInactive,
     borderWidth: 2.5,
     borderColor: "#FFFFFF",
     shadowColor: "#000",
@@ -756,12 +845,12 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   pinActive: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "#DC2626",
+    width: 25,
+    height: 25,
+    borderRadius: 13,
+    backgroundColor: ACCENT,
     borderWidth: 3,
-    borderColor: "#FFFFFF",
+    borderColor: CALVIN_COLORS.gold,
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 5,
@@ -789,7 +878,9 @@ const styles = StyleSheet.create({
   pinLabelBadge: {
     position: "absolute",
     bottom: 38,
-    backgroundColor: INK,
+    backgroundColor: ACCENT,
+    borderWidth: 1,
+    borderColor: CALVIN_COLORS.gold,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -818,7 +909,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: CARD_BG,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: CALVIN_COLORS.maroonLight,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 13,
@@ -836,7 +927,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dropdownChevron: {
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_600SemiBold",
     fontSize: 12.5,
     color: ACCENT,
   },
@@ -911,36 +1002,51 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.12)",
   },
 
-  // Result card
+  // Result card and accessible location carousel controls.
   resultCard: {
     position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 28,
+    left: 14,
+    right: 14,
+    bottom: 18,
     backgroundColor: CARD_BG,
     borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    borderColor: CALVIN_COLORS.maroonLight,
+    borderTopWidth: 3,
+    borderTopColor: ACCENT,
+    borderRadius: 18,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    flexDirection: "column",
+    gap: 11,
+    shadowColor: ACCENT,
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+    zIndex: 7,
+  },
+  resultCardTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    shadowColor: "#0F1B2E",
-    shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-    zIndex: 7,
+    gap: 8,
   },
   resultCardTextWrap: {
     flex: 1,
-    marginRight: 12,
+    minWidth: 0,
+    marginRight: 2,
+  },
+  resultEyebrow: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 8,
+    letterSpacing: 1.05,
+    color: CALVIN_COLORS.goldDark,
+    marginBottom: 3,
   },
   resultTitle: {
     fontFamily: "Inter_700Bold",
     fontSize: 16,
-    color: INK,
+    color: ACCENT,
   },
   resultSubtitle: {
     fontFamily: "Inter_400Regular",
@@ -950,14 +1056,63 @@ const styles = StyleSheet.create({
   },
   resultPoiLine: {
     fontFamily: "Inter_500Medium",
-    fontSize: 13,
-    color: "#1660B8",
+    fontSize: 12,
+    color: CALVIN_COLORS.maroonDark,
     marginTop: 3,
   },
   resultCardActions: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    flexShrink: 0,
+  },
+  locationNavigation: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: BORDER,
+    paddingTop: 9,
+  },
+  locationPositionWrap: {
+    gap: 1,
+  },
+  locationPositionLabel: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 8,
+    letterSpacing: 1,
+    color: SUBTLE,
+  },
+  locationPositionValue: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+    color: ACCENT,
+  },
+  locationNavigationButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  locationNavigationButton: {
+    width: 50,
+    height: 46,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: CALVIN_COLORS.maroonLight,
+    backgroundColor: CALVIN_COLORS.maroonLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  locationNavigationButtonPressed: {
+    backgroundColor: CALVIN_COLORS.goldLight,
+    borderColor: CALVIN_COLORS.gold,
+  },
+  locationNavigationButtonText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 30,
+    lineHeight: 34,
+    color: ACCENT,
+    marginTop: -2,
   },
   favoriteBuildingButton: {
     width: 40,
@@ -970,8 +1125,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   favoriteBuildingButtonSaved: {
-    borderColor: "#FCD34D",
-    backgroundColor: "#FEF3C7",
+    borderColor: CALVIN_COLORS.gold,
+    backgroundColor: CALVIN_COLORS.goldLight,
   },
   favoriteBuildingStar: {
     fontSize: 18,
@@ -980,7 +1135,7 @@ const styles = StyleSheet.create({
   enterBuildingButton: {
     backgroundColor: ACCENT,
     paddingVertical: 11,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
