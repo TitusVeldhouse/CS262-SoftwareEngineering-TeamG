@@ -28,13 +28,14 @@ import {
   POINTS_OF_INTEREST,
 } from "../data/campus-places";
 import { getAllRooms } from "../data/campus-layout";
+import { CALVIN_COLORS } from "../theme/colors";
 
-const ACCENT = "#208AEF";
-const INK = "#101828";
-const SUBTLE = "#5B6472";
-const BORDER = "#E6EAF0";
-const GOLD = "#D97706";
-const GOLD_BG = "#FEF3C7";
+const ACCENT = CALVIN_COLORS.maroon;
+const INK = CALVIN_COLORS.ink;
+const SUBTLE = CALVIN_COLORS.subtle;
+const BORDER = CALVIN_COLORS.border;
+const GOLD = CALVIN_COLORS.goldDark;
+const GOLD_BG = CALVIN_COLORS.goldLight;
 
 type DrawerFilter = "all" | "room" | "poi" | "building";
 
@@ -49,10 +50,11 @@ const KIND_BADGE_COLORS: Record<
   FavoritePlaceKind,
   { bg: string; text: string }
 > = {
-  room: { bg: "#EFF6FF", text: "#1D4ED8" },
-  floor: { bg: "#F3E8FF", text: "#7E22CE" },
-  poi: { bg: "#ECFDF5", text: "#047857" },
-  building: { bg: "#FEF3C7", text: "#B45309" },
+  room: { bg: CALVIN_COLORS.maroonLight, text: CALVIN_COLORS.maroon },
+  floor: { bg: CALVIN_COLORS.goldLight, text: CALVIN_COLORS.goldDark },
+  // Keep POIs distinguishable while using a quieter supporting color.
+  poi: { bg: "#EAF3ED", text: "#35664A" },
+  building: { bg: CALVIN_COLORS.maroonDark, text: "#FFFFFF" },
 };
 
 const FILTER_OPTIONS: readonly { key: DrawerFilter; label: string }[] = [
@@ -817,12 +819,12 @@ const styles = StyleSheet.create({
   toggleButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.surface,
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 11,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
     gap: 5,
   },
   toggleButtonActive: {
@@ -833,7 +835,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   toggleStar: {
-    fontSize: 13,
+    fontSize: 14,
     color: SUBTLE,
   },
   toggleStarSaved: {
@@ -850,8 +852,8 @@ const styles = StyleSheet.create({
   toggleBadge: {
     backgroundColor: GOLD_BG,
     borderRadius: 999,
-    minWidth: 18,
-    height: 18,
+    minWidth: 19,
+    height: 19,
     paddingHorizontal: 5,
     alignItems: "center",
     justifyContent: "center",
@@ -884,19 +886,19 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(15, 23, 42, 0.36)",
+    backgroundColor: "rgba(36, 24, 27, 0.48)",
   },
   drawerPanel: {
-    width: 316,
-    maxWidth: "86%",
+    width: 328,
+    maxWidth: "88%",
     height: "100%",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.surface,
     borderLeftWidth: 1,
     borderLeftColor: BORDER,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.22,
-    shadowRadius: 18,
-    shadowOffset: { width: -4, height: 0 },
+    shadowColor: CALVIN_COLORS.ink,
+    shadowOpacity: 0.24,
+    shadowRadius: 20,
+    shadowOffset: { width: -5, height: 0 },
     elevation: 16,
     paddingTop: 52,
     position: "relative",
@@ -906,24 +908,24 @@ const styles = StyleSheet.create({
     left: -24,
     top: "45%",
     width: 24,
-    height: 52,
-    backgroundColor: "#FFFFFF",
+    height: 54,
+    backgroundColor: ACCENT,
     borderTopLeftRadius: 10,
     borderBottomLeftRadius: 10,
     borderWidth: 1,
     borderRightWidth: 0,
-    borderColor: BORDER,
+    borderColor: ACCENT,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
+    shadowColor: CALVIN_COLORS.ink,
+    shadowOpacity: 0.18,
+    shadowRadius: 7,
     shadowOffset: { width: -2, height: 0 },
     elevation: 8,
   },
   sideRailHandleText: {
     fontSize: 18,
-    color: SUBTLE,
+    color: CALVIN_COLORS.white,
     fontFamily: "Inter_700Bold",
   },
   drawerHeader: {
@@ -931,9 +933,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingTop: 12,
+    paddingBottom: 14,
+    backgroundColor: ACCENT,
     borderBottomWidth: 1,
-    borderBottomColor: BORDER,
+    borderBottomColor: CALVIN_COLORS.maroonDark,
   },
   drawerTitleRow: {
     flexDirection: "row",
@@ -953,25 +957,27 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
   drawerAvatarCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: ACCENT,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: CALVIN_COLORS.gold,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.65)",
     alignItems: "center",
     justifyContent: "center",
   },
   drawerAvatarInitials: {
     fontFamily: "Inter_700Bold",
     fontSize: 11,
-    color: "#FFFFFF",
+    color: CALVIN_COLORS.maroonDark,
   },
   drawerGuestCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: "#EFF6FF",
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: CALVIN_COLORS.goldLight,
     borderWidth: 1,
-    borderColor: "#BFDBFE",
+    borderColor: CALVIN_COLORS.gold,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -979,50 +985,51 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   drawerStar: {
-    fontSize: 17,
-    color: GOLD,
+    fontSize: 19,
+    color: CALVIN_COLORS.gold,
   },
   drawerTitle: {
     fontFamily: "Inter_700Bold",
-    fontSize: 18,
-    color: INK,
+    fontSize: 19,
+    color: CALVIN_COLORS.white,
+    letterSpacing: 0.2,
   },
   headerCountPill: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "rgba(255,255,255,0.18)",
     borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   headerCountText: {
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "Inter_700Bold",
     fontSize: 11.5,
-    color: SUBTLE,
+    color: CALVIN_COLORS.white,
   },
   collapseButton: {
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: "#F8FAFC",
+    borderRadius: 999,
+    backgroundColor: CALVIN_COLORS.white,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: CALVIN_COLORS.goldLight,
   },
   collapseButtonPressed: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: CALVIN_COLORS.goldLight,
   },
   collapseButtonText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 12,
-    color: INK,
+    color: ACCENT,
   },
   storageNotice: {
     marginHorizontal: 16,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: "#F8FAFC",
+    marginTop: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    backgroundColor: CALVIN_COLORS.goldLight,
     borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 10,
+    borderColor: "#EEDC83",
+    borderRadius: 13,
   },
   storageNoticeTopRow: {
     flexDirection: "row",
@@ -1051,8 +1058,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   accountPrimarySmallButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: ACCENT,
   },
@@ -1073,7 +1080,8 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
   },
   accountSmallButtonPressed: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: CALVIN_COLORS.maroonLight,
+    borderColor: CALVIN_COLORS.maroon,
   },
   accountSmallButtonText: {
     fontFamily: "Inter_600SemiBold",
@@ -1101,7 +1109,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   authModeChipActive: {
-    backgroundColor: "#EFF6FF",
+    backgroundColor: CALVIN_COLORS.maroonLight,
     borderColor: ACCENT,
   },
   authModeChipText: {
@@ -1127,13 +1135,15 @@ const styles = StyleSheet.create({
   authErrorText: {
     fontFamily: "Inter_500Medium",
     fontSize: 11.5,
-    color: "#DC2626",
+    color: CALVIN_COLORS.maroon,
   },
   authSubmitButton: {
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
     backgroundColor: ACCENT,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: CALVIN_COLORS.maroonDark,
   },
   authSubmitButtonPressed: {
     opacity: 0.9,
@@ -1148,17 +1158,18 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: "row",
-    gap: 6,
+    gap: 7,
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 14,
+    paddingBottom: 2,
   },
   filterChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.white,
   },
   filterChipActive: {
     backgroundColor: ACCENT,
@@ -1183,12 +1194,12 @@ const styles = StyleSheet.create({
   },
   emptyState: {
     alignItems: "center",
-    paddingVertical: 20,
-    paddingHorizontal: 12,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 12,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    backgroundColor: CALVIN_COLORS.goldLight,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: "#EEDC83",
   },
   emptyIcon: {
     fontSize: 26,
@@ -1221,11 +1232,16 @@ const styles = StyleSheet.create({
   favoriteCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.white,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: "hidden",
+    shadowColor: CALVIN_COLORS.ink,
+    shadowOpacity: 0.045,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   favoriteMain: {
     flex: 1,
@@ -1234,7 +1250,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   favoriteMainPressed: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: CALVIN_COLORS.maroonLight,
   },
   kindBadge: {
     alignSelf: "flex-start",
@@ -1265,31 +1281,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   removeButtonPressed: {
-    backgroundColor: "#FEE2E2",
+    backgroundColor: CALVIN_COLORS.maroonLight,
   },
   removeButtonText: {
     fontSize: 13,
-    color: SUBTLE,
+    color: CALVIN_COLORS.maroon,
     fontFamily: "Inter_600SemiBold",
   },
   quickAddSection: {
     borderTopWidth: 1,
     borderTopColor: BORDER,
-    paddingTop: 12,
-    gap: 8,
+    paddingTop: 16,
+    gap: 9,
   },
   quickAddHeading: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12.5,
-    color: INK,
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+    color: ACCENT,
+    letterSpacing: 0.15,
   },
   quickAddInput: {
-    height: 38,
+    height: 42,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    backgroundColor: "#F8FAFC",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    backgroundColor: CALVIN_COLORS.white,
     fontFamily: "Inter_400Regular",
     fontSize: 13,
     color: INK,
@@ -1304,16 +1321,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 9,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.white,
     gap: 8,
   },
   quickRowPressed: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: CALVIN_COLORS.maroonLight,
   },
   quickTextWrap: {
     flex: 1,
@@ -1329,10 +1346,10 @@ const styles = StyleSheet.create({
     color: SUBTLE,
   },
   quickActionPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: "#EFF6FF",
+    backgroundColor: CALVIN_COLORS.maroonLight,
   },
   quickActionPillSaved: {
     backgroundColor: GOLD_BG,
@@ -1351,20 +1368,20 @@ const styles = StyleSheet.create({
     borderTopColor: BORDER,
   },
   clearButton: {
-    paddingVertical: 9,
-    borderRadius: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: "#E5C5CC",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CALVIN_COLORS.white,
   },
   clearButtonPressed: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FECACA",
+    backgroundColor: CALVIN_COLORS.maroonLight,
+    borderColor: CALVIN_COLORS.maroon,
   },
   clearButtonText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 12.5,
-    color: "#DC2626",
+    color: CALVIN_COLORS.maroon,
   },
 });
