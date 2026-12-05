@@ -79,6 +79,8 @@ const VISIBLE_POIS = POINTS_OF_INTEREST.filter((poi) => POI_COUNTS[poi] > 0);
 // Building names appear next to the pins once the whole map is at least this
 // wide on screen, so neighbouring labels don't pile on top of each other.
 const PIN_LABEL_MAP_WIDTH = 2600;
+const PIN_LABEL_INITIAL_WIDTH = 300;
+const PIN_LABEL_HORIZONTAL_INSET = 18;
 
 const POI_SINGULAR: Record<PointOfInterest, string> = {
   Restrooms: "restroom",
@@ -111,6 +113,40 @@ function PinName({ name }: { name: string }) {
         {name}
       </Text>
     </Animated.View>
+  );
+}
+
+function SelectedPinLabel({ name }: { name: string }) {
+  const [textWidth, setTextWidth] = useState<number | null>(null);
+  const width =
+    textWidth === null
+      ? PIN_LABEL_INITIAL_WIDTH
+      : Math.ceil(textWidth + PIN_LABEL_HORIZONTAL_INSET);
+
+  return (
+    <View
+      testID={`pin-label-${name}`}
+      style={[
+        styles.pinLabelBadge,
+        {
+          width,
+          left: "50%",
+          transform: [{ translateX: -width / 2 }],
+          opacity: textWidth === null ? 0 : 1,
+        },
+      ]}
+    >
+      <Text
+        style={styles.pinLabelText}
+        numberOfLines={1}
+        onLayout={({ nativeEvent }) => {
+          const nextWidth = Math.ceil(nativeEvent.layout.width);
+          setTextWidth((current) => (current === nextWidth ? current : nextWidth));
+        }}
+      >
+        {name}
+      </Text>
+    </View>
   );
 }
 
@@ -437,13 +473,7 @@ export default function Finder() {
                 >
                   <View style={[styles.pin, isSelected && styles.pinActive]} />
                   {!isSelected && <PinName name={loc.name} />}
-                  {isSelected && (
-                    <View style={styles.pinLabelBadge}>
-                      <Text style={styles.pinLabelText} numberOfLines={1}>
-                        {loc.name}
-                      </Text>
-                    </View>
-                  )}
+                  {isSelected && <SelectedPinLabel name={loc.name} />}
                 </Pressable>
               </MapMarker>
             );
@@ -894,6 +924,8 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
+    alignSelf: "flex-start",
+    flexShrink: 0,
   },
 
   // Building search
