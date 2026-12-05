@@ -2,6 +2,7 @@
 // of rendering the Finder component in isolation, so these tests exercise
 // actual navigation the same way a user would trigger it.
 import { renderRouter, screen, fireEvent, within } from "expo-router/testing-library";
+import { StyleSheet } from "react-native";
 
 import {
   LOCATIONS,
@@ -231,6 +232,26 @@ describe("Finder screen - Pin Tapping & Bidirectional Interaction", () => {
     // Chapel name should appear in the pin badge as well as the result card
     expect(screen.getAllByText(target.name).length).toBeGreaterThanOrEqual(2);
   });
+
+  it.each(["Commons", "Hoogenboom Center", "Covenant Fine Arts Center"])(
+    "sizes the selected pin badge to the full %s name",
+    async (name) => {
+      await renderRouter("src/app", { initialUrl: "/finder" });
+
+      const target = LOCATIONS.find((l) => l.name === name)!;
+      await fireEvent.press(screen.getByTestId(`pin-${target.name}`));
+
+      const badge = screen.getByTestId(`pin-label-${target.name}`);
+      const label = within(badge).getByText(target.name);
+      await fireEvent(label, "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 80, height: 14 } },
+      });
+
+      expect(badge).toHaveTextContent(target.name);
+      expect(StyleSheet.flatten(badge.props.style).width).toBe(98);
+      expect(label.props.numberOfLines).toBe(1);
+    },
+  );
 
   it("updates the dropdown trigger text when a pin is tapped on the map", async () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
