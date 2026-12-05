@@ -108,6 +108,52 @@ describe("Room search screen", () => {
     expect(nextFloorOption.props.accessibilityState.selected).toBe(true);
   });
 
+  it("finds misspelled building names", async () => {
+    await renderRouter("src/app", { initialUrl: "/room-search" });
+
+    await fireEvent.changeText(
+      screen.getByTestId("building-search-input"),
+      "hekmn",
+    );
+
+    expect(screen.getByTestId("building-option-Hekman Library")).toBeTruthy();
+  });
+
+  it("finds misspelled room names", async () => {
+    await renderRouter("src/app", { initialUrl: "/room-search" });
+
+    await fireEvent.changeText(
+      screen.getByTestId("building-search-input"),
+      "circulaton",
+    );
+
+    expect(screen.getByTestId("room-option-HEK-CIRC")).toBeTruthy();
+  });
+
+  it("opens the matched floor plan when a fuzzy room result is selected", async () => {
+    await renderRouter("src/app", { initialUrl: "/room-search" });
+
+    await fireEvent.changeText(
+      screen.getByTestId("building-search-input"),
+      "circulaton",
+    );
+    await fireEvent.press(screen.getByTestId("room-option-HEK-CIRC"));
+
+    expect(screen.getByTestId("plan-viewer")).toBeTruthy();
+    expect(screen.getByText("Hekman Library")).toBeTruthy();
+  });
+
+  it("fuzzily matches room aliases", async () => {
+    await renderRouter("src/app", { initialUrl: "/room-search" });
+
+    await fireEvent.changeText(
+      screen.getByTestId("building-search-input"),
+      "academc advisng",
+    );
+
+    expect(screen.getByTestId("room-option-HH-SAS")).toBeTruthy();
+  });
+
   it("shows an empty state for unmatched building names", async () => {
     await renderRouter("src/app", { initialUrl: "/room-search" });
 
