@@ -654,8 +654,13 @@ export default function RoomSearch() {
       {selectedBuilding && selectedFloor ? (
         <>
           <View style={styles.floorPicker}>
-            <View style={styles.buildingHeaderRow}>
-              <Text style={styles.selectedBuilding}>{selectedBuilding.name}</Text>
+            <View testID="building-header-row" style={styles.buildingHeaderRow}>
+              <Text
+                testID="selected-building-title"
+                style={styles.selectedBuilding}
+              >
+                {selectedBuilding.name}
+              </Text>
               <View style={styles.headerActionGroup}>
                 {floorFavorite && (
                   <Pressable
@@ -1141,12 +1146,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 10,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
   selectedBuilding: {
     flex: 1,
+    minWidth: 120,
     marginRight: 8,
     fontFamily: "Inter_700Bold",
     fontSize: 18,
