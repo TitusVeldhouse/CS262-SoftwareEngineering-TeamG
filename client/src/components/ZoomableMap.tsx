@@ -30,6 +30,7 @@ import {
   type ImageSourcePropType,
 } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDecay,
@@ -184,11 +185,18 @@ export default function ZoomableMap({
   const scale = useSharedValue(1);
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
-  const startScale = useSharedValue(1);
-  const startX = useSharedValue(0);
-  const startY = useSharedValue(0);
+  const pinchStartScale = useSharedValue(1);
+  const pinchStartX = useSharedValue(0);
+  const pinchStartY = useSharedValue(0);
+  const panStartX = useSharedValue(0);
+  const panStartY = useSharedValue(0);
   const startFocalX = useSharedValue(0);
   const startFocalY = useSharedValue(0);
+  // Keep the interruption latched if the pan ends after the pinch finalizes.
+  const panInterruptedByPinch = useSharedValue(false);
+  const pinchActive = useSharedValue(false);
+  const touchSequenceActive = useSharedValue(false);
+  const touchSequenceHadPinch = useSharedValue(false);
   const dims = useSharedValue({ vw: 0, vh: 0, mw: 0, mh: 0, min: 1, max: maxScale });
 
   useEffect(() => {
@@ -248,20 +256,31 @@ export default function ZoomableMap({
 
   const pinch = Gesture.Pinch()
     .onStart((event) => {
-      startScale.set(scale.get());
-      startX.set(translateX.get());
-      startY.set(translateY.get());
+      pinchStartScale.set(scale.get());
+      pinchStartX.set(translateX.get());
+      pinchStartY.set(translateY.get());
       startFocalX.set(event.focalX);
       startFocalY.set(event.focalY);
     })
+    .onBegin(() => {
+      pinchActive.set(true);
+      panInterruptedByPinch.set(true);
+      touchSequenceHadPinch.set(true);
+      cancelAnimation(translateX);
+      cancelAnimation(translateY);
+    })
+    .onFinalize(() => {
+      pinchActive.set(false);
+    })
     .onUpdate((event) => {
+      if (event.numberOfPointers < 2) return;
       // Keeps the spot between the fingers under the fingers, which also
       // lets two fingers drag the map.
       placeAt(
-        startScale.get() * event.scale,
-        startScale.get(),
-        startX.get(),
-        startY.get(),
+        pinchStartScale.get() * event.scale,
+        pinchStartScale.get(),
+        pinchStartX.get(),
+        pinchStartY.get(),
         startFocalX.get(),
         startFocalY.get(),
         event.focalX,
@@ -273,19 +292,21 @@ export default function ZoomableMap({
   const pan = Gesture.Pan()
     .maxPointers(1)
     .onStart(() => {
-      startX.set(translateX.get());
-      startY.set(translateY.get());
+      if (!touchSequenceHadPinch.get()) panInterruptedByPinch.set(false);
+      panStartX.set(translateX.get());
+      panStartY.set(translateY.get());
     })
     .onUpdate((event) => {
+      if (pinchActive.get() || panInterruptedByPinch.get()) return;
       const d = dims.get();
       const s = scale.get();
       const limX = panLimit(d.mw, s, d.vw, EDGE_X);
       const limY = panLimit(d.mh, s, d.vh, EDGE_Y);
-      translateX.set(clamp(startX.get() + event.translationX, -limX, limX));
-      translateY.set(clamp(startY.get() + event.translationY, -limY, limY));
+      translateX.set(clamp(panStartX.get() + event.translationX, -limX, limX));
+      translateY.set(clamp(panStartY.get() + event.translationY, -limY, limY));
     })
     .onEnd((event) => {
-      // Let the map glide a little after a flick.
+      if (panInterruptedByPinch.get()) return;
       const d = dims.get();
       const s = scale.get();
       const limX = panLimit(d.mw, s, d.vw, EDGE_X);
@@ -296,7 +317,21 @@ export default function ZoomableMap({
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd((event) => {
+    .onTouchesDown((event) => {
+      if (event.numberOfTouches === 1 && !touchSequenceActive.get()) {
+        touchSequenceActive.set(true);
+        touchSequenceHadPinch.set(false);
+        panInterruptedByPinch.set(false);
+      } else if (event.numberOfTouches > 1) {
+        touchSequenceHadPinch.set(true);
+        panInterruptedByPinch.set(true);
+      }
+    })
+    .onTouchesUp((event) => {
+      if (event.numberOfTouches === 0) touchSequenceActive.set(false);
+    })
+    .onEnd((event, success) => {
+      if (!success || touchSequenceHadPinch.get()) return;
       zoomAround(2, event.x, event.y, true);
     });
 
