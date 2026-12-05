@@ -1,4 +1,5 @@
 import { renderRouter, screen, fireEvent } from "expo-router/testing-library";
+import { StyleSheet } from "react-native";
 import { BUILDINGS } from "../data/room-search-data";
 import {
   clampMapScale,
@@ -16,6 +17,10 @@ jest.mock("../data/room-search-data", () => ({
     {
       name: "Science Building",
       floors: [{ label: "Level 0", asset: 2 }, { label: "Level 1", asset: 3 }],
+    },
+    {
+      name: "Covenant Fine Arts Center",
+      floors: [{ label: "Level 0", asset: 8 }],
     },
     {
       name: "Calvin Crossings",
@@ -74,6 +79,7 @@ describe("Room search screen", () => {
       .map((building) => building.props.testID);
 
     expect(buildingIds).toEqual([
+      "building-option-Covenant Fine Arts Center",
       "building-option-Hekman Library",
       "building-option-Hiemenga Hall",
       "building-option-North Hall",
@@ -81,6 +87,19 @@ describe("Room search screen", () => {
       "building-option-Bunker Interpretive Center",
       "building-option-Calvin Crossings",
     ]);
+  });
+
+  it("wraps a long selected building name between words without crowding the actions", async () => {
+    await renderRouter("src/app", {
+      initialUrl: `/room-search?building=${encodeURIComponent("Covenant Fine Arts Center")}`,
+    });
+
+    const title = screen.getByTestId("selected-building-title");
+    const headerRow = screen.getByTestId("building-header-row");
+
+    expect(title.props.children).toBe("Covenant Fine Arts Center");
+    expect(StyleSheet.flatten(title.props.style).minWidth).toBe(120);
+    expect(StyleSheet.flatten(headerRow.props.style).flexWrap).toBe("wrap");
   });
 
   it("searches buildings and displays the selected floor plan", async () => {
