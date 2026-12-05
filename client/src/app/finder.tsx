@@ -25,6 +25,7 @@ import {
   type LocationName,
   type PointOfInterest,
 } from "../data/campus-places";
+import { searchBuildings } from "../data/building-search";
 import { useFavorites } from "../data/favorites-context";
 import { useAuth } from "../data/auth-context";
 import {
@@ -94,14 +95,6 @@ const SORTED_LOCATIONS = [...LOCATIONS].sort((a, b) => a.name.localeCompare(b.na
 function pointOf(name: LocationName) {
   const loc = LOCATIONS.find((l) => l.name === name) ?? LOCATIONS[0];
   return { x: parseFloat(loc.left) / 100, y: parseFloat(loc.top) / 100 };
-}
-
-// Every word typed must appear in the building's campus or catalog name.
-function matchesQuery(name: LocationName, query: string) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return true;
-  const haystack = `${name} ${CAMPUS_TO_MANIFEST_BUILDINGS[name] ?? ""}`.toLowerCase();
-  return words.every((word) => haystack.includes(word));
 }
 
 // Small building name under a pin, shown once the map is zoomed in enough.
@@ -212,7 +205,11 @@ export default function Finder() {
     const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
     return () => clearTimeout(timer);
   }, [open]);
-  const searchResults = SORTED_LOCATIONS.filter((loc) => matchesQuery(loc.name, query));
+  const searchResults = searchBuildings(
+    SORTED_LOCATIONS,
+    query,
+    CAMPUS_TO_MANIFEST_BUILDINGS,
+  );
 
   // Which POI checkboxes are currently checked. A Set makes toggling and
   // membership checks (`.has`) simple, since order doesn't matter here.

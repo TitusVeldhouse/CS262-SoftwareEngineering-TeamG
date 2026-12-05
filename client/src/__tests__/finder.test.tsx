@@ -116,6 +116,89 @@ describe("Finder screen - Core Navigation & Default State", () => {
     expect(within(trigger).getByText("Spoelhof Center")).toBeTruthy();
   });
 
+  it("finds misspelled campus and catalog names in the map dropdown", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+
+    await fireEvent.changeText(input, "hekmn libary");
+    expect(screen.getByTestId("location-option-Hekman Library")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Chapel")).toBeNull();
+
+    await fireEvent.changeText(input, "universty centar");
+    expect(screen.getByTestId("location-option-Spoelhof Center")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Hekman Library")).toBeNull();
+  });
+
+  it("shows close Hekman and Hiemenga matches for short and transposed queries", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+
+    await fireEvent.changeText(input, "hee");
+    expect(screen.getByTestId("location-option-Hekman Library")).toBeTruthy();
+
+    await fireEvent.changeText(input, "heimenga");
+    expect(screen.getByTestId("location-option-Hiemenga Hall")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Hekman Library")).toBeNull();
+  });
+
+  it("shows fuzzy matches without changing the selected map location", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "hiemengaa hall",
+    );
+
+    expect(screen.getByTestId("location-option-Hiemenga Hall")).toBeTruthy();
+    const resultCard = screen.getByTestId("result-card");
+    expect(within(resultCard).getByText("Hekman Library")).toBeTruthy();
+  });
+
+  it("selects the top fuzzy result when the search is submitted", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+    await fireEvent.changeText(input, "hekmn libary");
+    await fireEvent(input, "submitEditing");
+
+    const trigger = screen.getByTestId("location-dropdown-trigger");
+    expect(within(trigger).getByText("Hekman Library")).toBeTruthy();
+    expect(screen.queryByTestId("location-dropdown-list")).toBeNull();
+  });
+
+  it("allows a fuzzy result to be selected directly", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "hiemengaa hall",
+    );
+    await fireEvent.press(screen.getByTestId("location-option-Hiemenga Hall"));
+
+    const trigger = screen.getByTestId("location-dropdown-trigger");
+    expect(within(trigger).getByText("Hiemenga Hall")).toBeTruthy();
+    expect(screen.queryByTestId("location-dropdown-list")).toBeNull();
+  });
+
+  it("keeps the no-match state for a query too distant from any building", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "zzzzzzzz",
+    );
+
+    expect(screen.getByTestId("location-search-empty")).toBeTruthy();
+  });
+
   it("says when no building matches and picks the first match on submit", async () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
 

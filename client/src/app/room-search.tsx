@@ -27,6 +27,7 @@ import {
 } from "../data/room-search-data";
 import { getAllRooms, getRoomsOnFloor } from "../data/campus-layout";
 import { CAMPUS_TO_MANIFEST_BUILDINGS } from "../data/campus-places";
+import { searchBuildings } from "../data/building-search";
 import {
   getPoiColors,
   getPoisInBuilding,
@@ -75,6 +76,9 @@ const MANIFEST_TO_CAMPUS = new Map<string, string>(
     campus,
   ]),
 );
+const BUILDING_SEARCH_NAMES = [...BUILDINGS].sort(byName);
+const BUILDING_SEARCH_ALIASES: Record<string, string> =
+  Object.fromEntries(MANIFEST_TO_CAMPUS);
 
 const POI_TYPE_NAMES: Record<PoiType, string> = {
   restroom: "Restrooms",
@@ -332,8 +336,10 @@ export default function RoomSearch() {
     };
   }, [normalizedQuery, selectedBuilding, apiBuildingNamesById]);
 
-  const localMatchingBuildings = BUILDINGS.filter((building) =>
-    building.name.toLocaleLowerCase().includes(normalizedQuery),
+  const localMatchingBuildings = searchBuildings(
+    BUILDING_SEARCH_NAMES,
+    normalizedQuery,
+    BUILDING_SEARCH_ALIASES,
   );
 
   const apiMatchingBuildings = apiBuildingNames
@@ -354,33 +360,35 @@ export default function RoomSearch() {
   );
 
   const academicBuildings = matchingBuildings
-    .filter((building) => ACADEMIC_BUILDINGS.has(building.name))
-    .sort(byName);
+    .filter((building) => ACADEMIC_BUILDINGS.has(building.name));
   // Keep other campus structures available without mixing them into the
   // shorter academic-building list.
   const otherBuildings = matchingBuildings
-    .filter((building) => !ACADEMIC_BUILDINGS.has(building.name))
-    .sort(byName);
+    .filter((building) => !ACADEMIC_BUILDINGS.has(building.name));
 
   const availableBuildings = new Set(BUILDINGS.map((b) => b.name));
-  const matchingRooms = normalizedQuery
+  const roomSearchCandidates = normalizedQuery
     ? getAllRooms()
-        .filter((room) => {
-          if (!availableBuildings.has(room.building)) return false;
-
-          return (
-            room.id.toLowerCase().includes(normalizedQuery) ||
-            room.roomNumber.toLowerCase().includes(normalizedQuery) ||
-            (room.name?.toLowerCase().includes(normalizedQuery) ?? false) ||
-            room.building.toLowerCase().includes(normalizedQuery) ||
-            (room.aliases?.some((a) =>
-              a.toLowerCase().includes(normalizedQuery),
-            ) ??
-              false)
-          );
-        })
-        .slice(0, 8)
+        .filter((room) => availableBuildings.has(room.building))
+        .map((room) => ({ name: room.id, room }))
     : [];
+  const roomSearchAliases: Record<string, string> = {};
+  for (const candidate of roomSearchCandidates) {
+    roomSearchAliases[candidate.name] = [
+      candidate.room.roomNumber,
+      candidate.room.name ?? "",
+      candidate.room.building,
+      candidate.room.floor,
+      ...(candidate.room.aliases ?? []),
+    ].join(" ");
+  }
+  const matchingRooms = searchBuildings(
+    roomSearchCandidates,
+    normalizedQuery,
+    roomSearchAliases,
+  )
+    .slice(0, 8)
+    .map((candidate) => candidate.room);
 
   const selectBuilding = (building: CampusBuilding) => {
     setSelectedBuilding(building);
