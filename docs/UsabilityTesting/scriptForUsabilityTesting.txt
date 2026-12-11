@@ -1,0 +1,49 @@
+Usability Test: Calvin Finder
+Fall 2026
+G Team
+Faith Liz Nsengiyumva, Joshua Rogan, Ty Veldhouse, Josh Julian, Jonathan Segovia
+
+Introduction
+
+Thank you for taking the time to help us test Calvin Finder, a navigation app for Calvin University. The team would like to see firsthand how real people use the app in hopes to making it better. 
+
+Please keep in mind that we aren’t in any way testing you, only the app. There are no right or wrong answers. You can’t make a mistake. We want your honest reactions, including anything confusing, frustrating, or unclear. You won’t hurt our feelings, so feel free to be honest about your thoughts. This will help us improve the app. 
+
+During the test, we’ll ask you to complete a few tasks in the app and we would like you to think out loud as you do them. If you have a question or comment at any point, feel free to speak up. We will be recording these but we won’t make them public. If you’d like to stop at any time, for any reason, just let us know.
+
+Background
+We presume you’re a Calvin student with a Calvin email address with some level of familiarity around campus. We will ask a few questions to gauge your experience getting around campus: 
+On a scale of 1 to 4 (1 =  not at all comfortable, 4 = very comfortable), how would you rate your experience getting around campus? If you are familiar, how long did it take you to get there? 
+What do you usually do when you are lost or can’t find a location on campus? 
+How often do you need to find something other than a classroom, such as a printer, restroom, or vending machine? How do you usually find it, and have you ever given up because you couldn't?
+When was your first time on campus? Did you attend a summer program, orientation, or visit before your first semester?
+Do you have any questions before we begin?
+
+Tests
+Reactions to the main page - Open the app and take a moment to look at the main screen. Tell us your general impression. 
+
+General Tasks - I will ask you to do tasks depending on how much time we have together.
+Your first class of the day is in North Hall, room 245. Use the app to find it.
+
+You're in Hiemenga Hall, room 322 ,and realize you need to print something before class starts. Find the closest printer.
+
+You've just walked in the main entrance of the Science Building and need to get to room 110. Describe how you would get there from where you're standing.
+
+You are on the first floor of the Commons Dining Building but find that the nearest restroom is on the second floor. Show us where it is on the second floor. 
+
+Your study group is meeting in Gold Lab, a space people usually call by its name. Find it in the app. 
+
+A friend tells you to meet them in “Covenant Fine Arts Center”, but you're not sure how it's spelled. Find the building in the app anyway. 
+
+You have class in North Hall, room 245, every week. Make it easy to get back to later. Then imagine you're in a different building and want to return to that room as quickly as possible.
+
+You just downloaded the app and want it set up for you. Create an account, then find the information the app saved about you.(Please don’t use any real login credentials) 
+
+You're done for the day. Sign out of the app and then get back into your account.
+
+Final observations
+Do you have any final observations on the app? Was there anything you expected to find that wasn't there? Would you consider using it?
+
+Thank You
+
+Thank you for the time and your willingness to help us test Calvin Finder. The app is still in development, so your feedback is valuable. We’ll follow up soon with a summary of what we learned and how we plan to use it to improve the app. The data from your individual session will stay private, and we’ll only share aggregate results.
