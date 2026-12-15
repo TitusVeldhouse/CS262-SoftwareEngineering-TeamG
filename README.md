@@ -42,6 +42,12 @@ npm install
 npx expo start
 ```
 
+## Server and database
+
+The Express API lives in [server/](server/) and reads campus data from the Supabase
+database in [supabase/](supabase/). See [server/README.md](server/README.md) for setup
+(Docker, `npx supabase start`, and `server/.env`) and
+[supabase/README.md](supabase/README.md) for the schema and seed data.
 ## Running on a phone
 
 Before starting the API for the first time (or after a clean checkout), install
