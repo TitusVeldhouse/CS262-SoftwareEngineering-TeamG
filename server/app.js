@@ -33,6 +33,11 @@ function requireAuth(req, res, next) {
 // Campus data routes read from Supabase, so their handlers are async. If a
 // database call fails, Express 5 passes the error to the JSON error handler at
 // the bottom of this file, which answers 500.
+// GET a quick "is the server up?" check. Open it in a phone's browser
+// (http://<laptop-ip>:3000/api/v1/health) to test the connection without the app.
+app.get('/api/v1/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
 
 // GET all buildings
 app.get('/api/v1/buildings', async (req, res) => {

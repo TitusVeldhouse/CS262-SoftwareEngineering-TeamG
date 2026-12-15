@@ -48,6 +48,42 @@ The Express API lives in [server/](server/) and reads campus data from the Supab
 database in [supabase/](supabase/). See [server/README.md](server/README.md) for setup
 (Docker, `npx supabase start`, and `server/.env`) and
 [supabase/README.md](supabase/README.md) for the schema and seed data.
+## Running on a phone
+
+Before starting the API for the first time (or after a clean checkout), install
+its dependencies from the lockfile (or just do it in the server directory):
+
+```bash
+npm ci --prefix server
+```
+
+Start the Express API and Expo as usual:
+
+1. Run `npm start --prefix server` from the repository root.
+2. Run `npm start` from the repository root and scan the QR code with Expo Go.
+
+In Expo Go, API requests use the same Metro endpoint that serves the app.
+Metro forwards `/api/v1` requests to the local Express server on port 3000, so
+the phone does not need direct access to port 3000. This also works on campus
+Wi-Fi when the phone can load the project in Expo Go.
+
+For a quick health check, open `http://<laptop-ip>:8081/api/v1/health` on the
+phone while Metro is running; it should return `{"status":"ok"}`. The Express
+server must be running on the same computer as Metro.
+
+To use a separately hosted API instead, set `EXPO_PUBLIC_API_URL` in
+`client/.env.local` (see [client/.env.example](client/.env.example)) and restart
+Expo.
+
+**Android emulator:** works without setup. If Metro runs with `--localhost`,
+the app uses `10.0.2.2`, the emulator's address for your laptop.
+
+**iOS simulator:** works without setup; it shares your laptop's network.
+
+**Firewall prompts:** the first time the server starts, Windows (Windows
+Defender Firewall) or macOS may ask whether to allow incoming connections for
+Node.js. Allow it on private networks, or the phone will be blocked. If you
+dismissed the prompt, allow Node.js in the firewall settings.
 
 ## User Stories
 User stories and software requirements specification can be accessed as pdfs in /docs

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { passwordProblem, PASSWORD_MAX_LENGTH } = require('./passwordPolicy');
 const {
   findBuildingRow,
   findFloorRow,
@@ -383,8 +384,9 @@ class AccountStore {
       err.status = 400;
       throw err;
     }
-    if (typeof password !== 'string' || password.length < 6) {
-      const err = new Error('Password must be at least 6 characters');
+    const problem = passwordProblem(password, normalizedEmail);
+    if (problem) {
+      const err = new Error(problem);
       err.status = 400;
       throw err;
     }
@@ -435,7 +437,14 @@ class AccountStore {
   login({ email, password, guestFavorites }) {
     const normalizedEmail = normalizeEmail(email);
     const userRow = this.auth_users.find((u) => u.email === normalizedEmail);
-    if (!userRow || !verifyPassword(password, userRow.password_hash)) {
+    // Older accounts may predate the strength rules, so only the length cap
+    // applies here (it keeps huge inputs from tying up the password hash).
+    if (
+      !userRow ||
+      typeof password !== 'string' ||
+      password.length > PASSWORD_MAX_LENGTH ||
+      !verifyPassword(password, userRow.password_hash)
+    ) {
       const err = new Error('Invalid email or password');
       err.status = 401;
       throw err;

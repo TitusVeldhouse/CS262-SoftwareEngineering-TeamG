@@ -2,6 +2,7 @@
 // of rendering the Finder component in isolation, so these tests exercise
 // actual navigation the same way a user would trigger it.
 import { renderRouter, screen, fireEvent, within } from "expo-router/testing-library";
+import { StyleSheet } from "react-native";
 
 import {
   LOCATIONS,
@@ -9,6 +10,7 @@ import {
   CAMPUS_TO_MANIFEST_BUILDINGS,
 } from "../app/finder";
 import { BUILDINGS } from "../data/room-search-data";
+import { FLOOR_POIS, POI_FILTER_TYPES } from "../data/points-of-interest";
 
 jest.mock("../components/FloorMapViewer", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");
@@ -31,13 +33,31 @@ describe("Finder screen - Core Navigation & Default State", () => {
     expect(screen.getAllByText(LOCATIONS[0].name).length).toBeGreaterThan(0);
   });
 
-  it("renders every hard-coded point of interest", async () => {
+  it("shows a chip only for points of interest mapped on the floor plans, with their count", async () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
 
-    // Guards against someone adding/removing a POI in the mock data without
-    // updating the horizontal checklist that displays it.
     for (const poi of POINTS_OF_INTEREST) {
-      expect(screen.getByTestId(`poi-${poi}`)).toBeTruthy();
+      const count = FLOOR_POIS.filter(
+        (item) => item.type === POI_FILTER_TYPES[poi],
+      ).length;
+      if (count > 0) {
+        expect(screen.getByTestId(`poi-${poi}`)).toHaveTextContent(`${poi} (${count})`);
+      } else {
+        expect(screen.queryByTestId(`poi-${poi}`)).toBeNull();
+      }
+    }
+    // Restrooms are mapped; the others have no data yet.
+    expect(screen.getByTestId("poi-Restrooms")).toBeTruthy();
+    expect(screen.queryByTestId("poi-Printers")).toBeNull();
+  });
+
+  it("labels the re-center button and has a pin for every building with a floor plan on the map", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    expect(screen.getByTestId("center-map-button")).toHaveTextContent(/Re-center/);
+    expect(LOCATIONS.length).toBeGreaterThanOrEqual(29);
+    for (const loc of LOCATIONS) {
+      expect(screen.getByTestId(`pin-${loc.name}`)).toBeTruthy();
     }
   });
 
@@ -74,14 +94,139 @@ describe("Finder screen - Core Navigation & Default State", () => {
     expect(screen.getAllByText(target.name).length).toBeGreaterThan(0);
   });
 
+  it("filters buildings as you type in the search box", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(screen.getByTestId("location-search-input"), "hall");
+
+    expect(screen.getByTestId("location-option-Hiemenga Hall")).toBeTruthy();
+    expect(screen.getByTestId("location-option-DeVries Hall")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Chapel")).toBeNull();
+
+    // Catalog names match too: "University Center" is Spoelhof Center.
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "university center",
+    );
+    await fireEvent.press(screen.getByTestId("location-option-Spoelhof Center"));
+
+    expect(screen.queryByTestId("location-dropdown-list")).toBeNull();
+    const trigger = screen.getByTestId("location-dropdown-trigger");
+    expect(within(trigger).getByText("Spoelhof Center")).toBeTruthy();
+  });
+
+  it("finds misspelled campus and catalog names in the map dropdown", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+
+    await fireEvent.changeText(input, "hekmn libary");
+    expect(screen.getByTestId("location-option-Hekman Library")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Chapel")).toBeNull();
+
+    await fireEvent.changeText(input, "universty centar");
+    expect(screen.getByTestId("location-option-Spoelhof Center")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Hekman Library")).toBeNull();
+  });
+
+  it("shows close Hekman and Hiemenga matches for short and transposed queries", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+
+    await fireEvent.changeText(input, "hee");
+    expect(screen.getByTestId("location-option-Hekman Library")).toBeTruthy();
+
+    await fireEvent.changeText(input, "heimenga");
+    expect(screen.getByTestId("location-option-Hiemenga Hall")).toBeTruthy();
+    expect(screen.queryByTestId("location-option-Hekman Library")).toBeNull();
+  });
+
+  it("shows fuzzy matches without changing the selected map location", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "hiemengaa hall",
+    );
+
+    expect(screen.getByTestId("location-option-Hiemenga Hall")).toBeTruthy();
+    const resultCard = screen.getByTestId("result-card");
+    expect(within(resultCard).getByText("Hekman Library")).toBeTruthy();
+  });
+
+  it("selects the top fuzzy result when the search is submitted", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+    await fireEvent.changeText(input, "hekmn libary");
+    await fireEvent(input, "submitEditing");
+
+    const trigger = screen.getByTestId("location-dropdown-trigger");
+    expect(within(trigger).getByText("Hekman Library")).toBeTruthy();
+    expect(screen.queryByTestId("location-dropdown-list")).toBeNull();
+  });
+
+  it("allows a fuzzy result to be selected directly", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "hiemengaa hall",
+    );
+    await fireEvent.press(screen.getByTestId("location-option-Hiemenga Hall"));
+
+    const trigger = screen.getByTestId("location-dropdown-trigger");
+    expect(within(trigger).getByText("Hiemenga Hall")).toBeTruthy();
+    expect(screen.queryByTestId("location-dropdown-list")).toBeNull();
+  });
+
+  it("keeps the no-match state for a query too distant from any building", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    await fireEvent.changeText(
+      screen.getByTestId("location-search-input"),
+      "zzzzzzzz",
+    );
+
+    expect(screen.getByTestId("location-search-empty")).toBeTruthy();
+  });
+
+  it("says when no building matches and picks the first match on submit", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder" });
+
+    await fireEvent.press(screen.getByTestId("location-dropdown-trigger"));
+    const input = screen.getByTestId("location-search-input");
+    await fireEvent.changeText(input, "zzz");
+    expect(screen.getByTestId("location-search-empty")).toBeTruthy();
+
+    await fireEvent.changeText(input, "chap");
+    await fireEvent(input, "submitEditing");
+    const trigger = screen.getByTestId("location-dropdown-trigger");
+    expect(within(trigger).getByText("Chapel")).toBeTruthy();
+  });
+
+  it("keeps the result card short: floor count, no server status text", async () => {
+    await renderRouter("src/app", { initialUrl: "/finder?building=DeVries%20Hall" });
+
+    const card = screen.getByTestId("result-card");
+    expect(within(card).queryByText(/loaded from server/)).toBeNull();
+    expect(within(card).getByText(/^\d+ floors?$/)).toBeTruthy();
+  });
 });
 
 describe("Finder screen - Campus Map Rendering & Blueprint", () => {
-  it("renders the scrollable map containers, zoom controls, and Center Quad button", async () => {
+  it("renders the zoomable map, zoom controls, and Center Quad button", async () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
 
-    expect(screen.getByTestId("campus-map-scroll-horizontal")).toBeTruthy();
-    expect(screen.getByTestId("campus-map-scroll-vertical")).toBeTruthy();
+    expect(screen.getByTestId("campus-map")).toBeTruthy();
     expect(screen.getByTestId("zoom-in")).toBeTruthy();
     expect(screen.getByTestId("zoom-out")).toBeTruthy();
     expect(screen.getByTestId("center-map-button")).toBeTruthy();
@@ -108,17 +253,16 @@ describe("Finder screen - Campus Map Rendering & Blueprint", () => {
     expect(mapImage).toBeTruthy();
   });
     
-  it("recalibrates viewport centering on map-container layout", async () => {
+  it("keeps working after the map viewport is measured", async () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
 
-    const container = screen.getByTestId("map-container");
-    expect(container).toBeTruthy();
-
-    await fireEvent(container, "layout", {
+    await fireEvent(screen.getByTestId("campus-map"), "layout", {
       nativeEvent: { layout: { width: 500, height: 700 } },
     });
+    await fireEvent.press(screen.getByTestId("zoom-in"));
+    await fireEvent.press(screen.getByTestId("pin-Chapel"));
 
-    expect(screen.getByTestId("campus-map-scroll-vertical")).toBeTruthy();
+    expect(screen.getAllByText("Chapel").length).toBeGreaterThan(0);
   });
     
   it("renders an interactive pin for every single campus location in LOCATIONS", async () => {
@@ -171,6 +315,26 @@ describe("Finder screen - Pin Tapping & Bidirectional Interaction", () => {
     // Chapel name should appear in the pin badge as well as the result card
     expect(screen.getAllByText(target.name).length).toBeGreaterThanOrEqual(2);
   });
+
+  it.each(["Commons", "Hoogenboom Center", "Covenant Fine Arts Center"])(
+    "sizes the selected pin badge to the full %s name",
+    async (name) => {
+      await renderRouter("src/app", { initialUrl: "/finder" });
+
+      const target = LOCATIONS.find((l) => l.name === name)!;
+      await fireEvent.press(screen.getByTestId(`pin-${target.name}`));
+
+      const badge = screen.getByTestId(`pin-label-${target.name}`);
+      const label = within(badge).getByText(target.name);
+      await fireEvent(label, "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 80, height: 14 } },
+      });
+
+      expect(badge).toHaveTextContent(target.name);
+      expect(StyleSheet.flatten(badge.props.style).width).toBe(98);
+      expect(label.props.numberOfLines).toBe(1);
+    },
+  );
 
   it("updates the dropdown trigger text when a pin is tapped on the map", async () => {
     await renderRouter("src/app", { initialUrl: "/finder" });
@@ -227,7 +391,7 @@ describe("Finder screen - Location Routing Extensibility & Manifest Parity", () 
   it("ensures every entry in CAMPUS_TO_MANIFEST_BUILDINGS matches a real catalog building in room-search data", () => {
     const catalogBuildingNames = new Set(BUILDINGS.map((b) => b.name));
 
-    for (const [campusName, manifestName] of Object.entries(
+    for (const manifestName of Object.values(
       CAMPUS_TO_MANIFEST_BUILDINGS,
     )) {
       expect(catalogBuildingNames.has(manifestName)).toBe(true);

@@ -8,6 +8,40 @@ const { accountStore } = require('./accountStore');
 // server before any database call, so they run without Supabase.
 describe('campus data input checks (no database needed)', () => {
   it('returns 400 for a non-numeric building id', async () => {
+describe('GET /api/v1/health', () => {
+    it('reports that the server is up', async () => {
+        const res = await request(app).get('/api/v1/health');
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ status: 'ok' });
+    });
+});
+
+describe('GET /api/v1/buildings', () => {
+    it('Returns a list of the buildings', async () => {
+        const res = await request(app).get('/api/v1/buildings');
+        expect(res.status).toBe(200);
+        expect(res.body.length).toBeGreaterThan(0);
+        expect(res.body[0]).toHaveProperty('name');
+    });
+});
+
+describe('GET /api/v1/buildings/:id', () => {
+    it('Returns one building with floors', async () => {
+        const res = await request(app).get('/api/v1/buildings/1');
+        expect(res.status).toBe(200);
+        expect(res.body.id).toBe(1);
+        expect(Array.isArray(res.body.floors)).toBe(true);
+    });
+});
+
+    it('returns 404 for an unknown id', async () => {
+    const res = await request(app).get('/api/v1/buildings/999');
+    expect(res.status).toBe(404);
+    expect(res.body).toHaveProperty('error');
+});
+
+
+    it('returns 400 for a non-numeric id', async () => {
     const res = await request(app).get('/api/v1/buildings/abc');
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: 'ID must be an integer' });
@@ -62,10 +96,32 @@ describe('Account Auth & Favorites Domain Model (/api/v1/auth & /api/v1/favorite
     expect(putRes.status).toBe(401);
   });
 
+  it('rejects weak passwords when registering', async () => {
+    const weak = [
+      ['short', 'Ab1!'],
+      ['no uppercase', 'calvin-maps-42'],
+      ['no number', 'Calvin-Maps'],
+      ['no symbol', 'CalvinMaps42'],
+      ['common', 'Password123!'],
+      ['contains email name', 'Weakstudent-1'],
+    ];
+    for (const [, password] of weak) {
+      const res = await request(app)
+        .post('/api/v1/auth/register')
+        .send({ email: 'weakstudent@calvin.edu', password });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/password/i);
+    }
+    const tooLong = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ email: 'weakstudent@calvin.edu', password: `Aa1!${'x'.repeat(200)}` });
+    expect(tooLong.status).toBe(400);
+  });
+
   it('registers a user with profile defaults, logs in, and revokes token on logout', async () => {
     const reg = await request(app).post('/api/v1/auth/register').send({
       email: 'Student@Calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
       displayName: 'Calvin Student',
     });
 
@@ -84,7 +140,7 @@ describe('Account Auth & Favorites Domain Model (/api/v1/auth & /api/v1/favorite
     // Duplicate email rejected
     const dup = await request(app).post('/api/v1/auth/register').send({
       email: 'student@calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
     });
     expect(dup.status).toBe(409);
 
@@ -127,13 +183,13 @@ describe('Account Auth & Favorites Domain Model (/api/v1/auth & /api/v1/favorite
   it('catches guest favorites on login, enforces the "one of" domain FK constraint, and returns user-scoped favorites', async () => {
     const userA = await request(app).post('/api/v1/auth/register').send({
       email: 'alice@calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
       displayName: 'Alice',
     });
 
     const userB = await request(app).post('/api/v1/auth/register').send({
       email: 'bob@calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
       displayName: 'Bob',
     });
 
@@ -170,7 +226,7 @@ describe('Account Auth & Favorites Domain Model (/api/v1/auth & /api/v1/favorite
 
     const loginA = await request(app).post('/api/v1/auth/login').send({
       email: 'alice@calvin.edu',
-      password: 'password123',
+      password: 'Calvin-Maps-42',
       guestFavorites: [
         {
           id: 'room:HH-211',

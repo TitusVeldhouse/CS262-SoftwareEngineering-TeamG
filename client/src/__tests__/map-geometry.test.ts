@@ -8,7 +8,6 @@ import {
   MAP_PADDING,
   MIN_MAP_SCALE,
   MAX_MAP_SCALE,
-  DEFAULT_PAN_MARGIN,
 } from "../components/map-geometry";
 
 describe("Map Geometry & Pan Boundary Clamping", () => {

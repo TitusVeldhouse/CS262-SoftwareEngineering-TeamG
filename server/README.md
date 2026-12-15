@@ -44,3 +44,14 @@ npm test
   these tests are skipped and Jest prints a note saying so.
 - `app.test.js` and `favorites.test.js` cover accounts and favorites, which do not
   use Supabase yet.
+Before starting the API for the first time (or after a clean checkout), install
+its dependencies from the lockfile:
+
+```bash
+npm ci
+```
+
+to sart server:
+```bash
+npm start
+```

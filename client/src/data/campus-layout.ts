@@ -86,11 +86,11 @@ for (const [campusName, manifestName] of Object.entries(CAMPUS_TO_MANIFEST_BUILD
 }
 
 // Initial catalog of known rooms across Calvin buildings
-const PRELOADED_ROOMS: Array<{
+const PRELOADED_ROOMS: {
   building: string;
   floor: string;
   room: Room;
-}> = [
+}[] = [
   // Hiemenga Hall
   {
     building: "Hiemenga Hall",
@@ -649,10 +649,8 @@ export function findFirstSharedMap(
 /**
  * Returns a flat array of all rooms across all buildings and floors with their hierarchy context.
  */
-export function getAllRooms(): Array<
-  Room & { building: string; floor: string }
-> {
-  const all: Array<Room & { building: string; floor: string }> = [];
+export function getAllRooms(): (Room & { building: string; floor: string })[] {
+  const all: (Room & { building: string; floor: string })[] = [];
 
   for (const building of Object.values(CAMPUS_LAYOUT.buildings)) {
     for (const floor of Object.values(building.floors)) {
