@@ -1,0 +1,48 @@
+|-------------------------------|
+|  Usability Tests 3 & 4 Notes  |
+|-------------------------------|
+
+-- TesterL Usability Test: --
+Background Questions:
+- Senior
+- (forgot to ask question 2)
+- ¾ difficulty, poor navigational skills, buildings blended together
+- Yes, took a full year
+
+Testing Notes:
+- Tried typing NH259 in building search
+- Then selected NH, viewed plan, found room NH259
+- Notes that can’t search directly, needs to select building first
+- Different portion of screen taken up by map in HH vs NH?
+    - Actually due to shape of the map
+    - Actually made use of compass rose on floor plans and campus map!
+- Issue displaying location of specific rooms on map (dot is misplaced)
+- Used the arrows to switch between buildings
+
+Other feedback:
+- Really great and cool
+- Would like compass rose to appear in more than just bottom corner
+- Would like floor plan map to take up a lot more of the screen (full screen mode?)
+- Intuitive
+
+
+
+-- TesterM Usability Test: --
+Background Questions:
+- Senior
+- No
+- 2/4
+- Yes, one month
+
+Testing Notes:
+- Having difficulty finding classroom on 4th floor HH, found HH466
+- Hard to know where rooms are in relation to building
+- Could include campus safety door numbers for clarity
+- Issue displaying text box when typing in favorites menu
+- Noticed issue with specific room dot placement
+
+Other feedback:
+- Thinks app is good idea, useful for finding random conference rooms and such
+- Likes it
+- Would like more intuitive orientation within buildings (have floor plan cardinal orientation aligned with map!)
+- Typing issue with favorites menu text box
